@@ -653,14 +653,14 @@ export class GameManager {
     }
 
     if (tile.type === 'minigame') {
-      this.startMinigame(room, player);
+      this.startMinigame(room, player, tile.minigameType || null);
       return;
     }
 
     // Even on the few normal tiles, trigger a minigame if 2 turns passed without one
     room.turnsSinceMinigame = (room.turnsSinceMinigame || 0) + 1;
     if (room.turnsSinceMinigame >= 2) {
-      this.startMinigame(room, player);
+      this.startMinigame(room, player, null);
       return;
     }
 
@@ -737,19 +737,23 @@ export class GameManager {
     this.schedule(room, () => this.nextTurn(room), 2000);
   }
 
-  startMinigame(room, subjectPlayer) {
+  calcSpeedPoints(voteTime, startedAt, durationMs) {
+    if (!voteTime || !startedAt || !durationMs) return 100;
+    const elapsed = Math.max(0, voteTime - startedAt);
+    const ratioLeft = Math.max(0, Math.min(1, 1 - elapsed / durationMs));
+    return Math.round(100 + ratioLeft * 80); // 100 to 180 pts (faster = more!)
+  }
+
+  startMinigame(room, subjectPlayer, preferredType = null) {
     this.clearTimers(room);
-    const mgDef = pickMinigame(room.mode, room.usedQuestionIds, room.players.length, room.lastMinigameType);
+    const mgDef = pickMinigame(room.mode, room.usedQuestionIds, room.players.length, room.lastMinigameType, preferredType);
     room.usedQuestionIds.push(mgDef.id);
     room.lastMinigameType = mgDef.type;
     room.turnsSinceMinigame = 0;
 
-    const options =
-      mgDef.type === 'most_likely'
-        ? room.players.slice(0, 6).map((p) => p.name)
-        : mgDef.options;
-
-    const durationMs = mgDef.type === 'quick_quiz' ? 15000 : 20000;
+    const options = mgDef.options;
+    const durationMs = 20000;
+    const now = Date.now();
     room.phase = 'MINIGAME_VOTE';
     room.tileEvent = null;
     room.minigame = {
@@ -761,15 +765,18 @@ export class GameManager {
       options,
       correctIndex: mgDef.correctIndex,
       votes: {},
+      voteTimes: {},
       results: null,
-      endsAt: Date.now() + durationMs,
+      startedAt: now,
+      durationMs,
+      endsAt: now + durationMs,
     };
     this.broadcast(room);
 
     room.players
       .filter((p) => p.isBot)
       .forEach((bot) => {
-        const delay = 1800 + Math.floor(Math.random() * 2500);
+        const delay = 1800 + Math.floor(Math.random() * 2800);
         this.schedule(room, () => {
           const choice = Math.floor(Math.random() * options.length);
           this.submitVote(room.code, bot.id, choice);
@@ -787,6 +794,9 @@ export class GameManager {
     const player = room.players.find((p) => p.id === playerId);
     if (!player) return;
 
+    if (room.minigame.votes[playerId] === undefined) {
+      room.minigame.voteTimes[playerId] = Date.now();
+    }
     room.minigame.votes[playerId] = optionIndex;
     this.broadcast(room);
 
@@ -814,23 +824,28 @@ export class GameManager {
     let winningOption = 0;
     let summaryNote = '';
 
-    if (mg.type === 'quick_quiz') {
+    if (mg.type === 'trivia') {
       winningOption = mg.correctIndex ?? 0;
       for (const p of room.players) {
         if (mg.votes[p.id] === winningOption) {
+          const pts = this.calcSpeedPoints(mg.voteTimes?.[p.id], mg.startedAt, mg.durationMs);
           winners.push(p.id);
-          p.points = (p.points || 0) + 100;
+          p.points = (p.points || 0) + pts;
           p.mood = 'dance';
-          rewards[p.id] = { points: 100 };
+          rewards[p.id] = { points: pts };
         }
       }
-      summaryNote = winners.length > 0 ? '¡Quienes acertaron ganan +100 pts para la Tienda!' : 'Nadie acertó esta vez.';
-    } else if (mg.type === 'what_would' || mg.type === 'hot_take') {
-      // DIXIT-STYLE SCORING!
+      summaryNote =
+        winners.length > 0
+          ? '¡Aciertos premiados según velocidad para gastar en la Tienda!'
+          : 'Nadie acertó esta vez.';
+    } else if (mg.type === 'what_would' || mg.type === 'spicy') {
+      // DIXIT-STYLE + SPEED BONUS SCORING!
       const subjectId = mg.subjectPlayerId;
       const subjectPlayer = room.players.find((p) => p.id === subjectId);
       if (mg.votes[subjectId] === undefined) {
         mg.votes[subjectId] = Math.floor(Math.random() * mg.options.length);
+        mg.voteTimes[subjectId] = Date.now();
       }
       winningOption = mg.votes[subjectId];
 
@@ -842,59 +857,65 @@ export class GameManager {
       }
 
       if (otherPlayers.length === 0) {
-        // Solo test mode
         if (subjectPlayer) {
-          subjectPlayer.points = (subjectPlayer.points || 0) + 150;
+          const pts = Math.round(this.calcSpeedPoints(mg.voteTimes?.[subjectId], mg.startedAt, mg.durationMs) * 1.5);
+          subjectPlayer.points = (subjectPlayer.points || 0) + pts;
           subjectPlayer.mood = 'dance';
-          rewards[subjectId] = { points: 150 };
+          rewards[subjectId] = { points: pts };
         }
-        summaryNote = `${subjectPlayer?.name} gana +150 pts (x1.5 protagonista).`;
+        summaryNote = `${subjectPlayer?.name} gana puntos x1.5 (protagonista).`;
       } else if (winners.length === 0) {
-        // Nobody guessed: 0 pts for everyone!
-        summaryNote = `¡Nadie acertó lo que eligió ${subjectPlayer?.name}! Nadie se lleva puntos.`;
+        summaryNote = `¡Nadie acertó lo que eligió ${subjectPlayer?.name}! 0 puntos.`;
       } else if (winners.length === otherPlayers.length && otherPlayers.length > 1) {
-        // Everyone guessed: too obvious! Guessers get +100, protagonist gets 0 (Dixit rule!)
         for (const wid of winners) {
           const wp = room.players.find((p) => p.id === wid);
           if (wp) {
-            wp.points = (wp.points || 0) + 100;
+            const pts = this.calcSpeedPoints(mg.voteTimes?.[wid], mg.startedAt, mg.durationMs);
+            wp.points = (wp.points || 0) + pts;
             wp.mood = 'dance';
-            rewards[wid] = { points: 100 };
+            rewards[wid] = { points: pts };
           }
         }
-        summaryNote = `¡Todos acertaron! Demasiado obvio: los acertantes ganan +100 pts y ${subjectPlayer?.name} 0 pts.`;
+        summaryNote = `¡Todos acertaron! Demasiado obvio: acertantes ganan por velocidad y ${subjectPlayer?.name} 0 pts.`;
       } else {
-        // Sweet spot (Dixit!): some guessed right -> guessers +100 pts, protagonist +150 pts (1.5x)!
+        let totalGuesserPts = 0;
         for (const wid of winners) {
           const wp = room.players.find((p) => p.id === wid);
           if (wp) {
-            wp.points = (wp.points || 0) + 100;
+            const pts = this.calcSpeedPoints(mg.voteTimes?.[wid], mg.startedAt, mg.durationMs);
+            totalGuesserPts += pts;
+            wp.points = (wp.points || 0) + pts;
             wp.mood = 'dance';
-            rewards[wid] = { points: 100 };
+            rewards[wid] = { points: pts };
           }
         }
         if (subjectPlayer) {
-          subjectPlayer.points = (subjectPlayer.points || 0) + 150;
+          const avgGuesser = totalGuesserPts / Math.max(1, winners.length);
+          const protagPts = Math.round(avgGuesser * 1.5);
+          subjectPlayer.points = (subjectPlayer.points || 0) + protagPts;
           subjectPlayer.mood = 'dance';
-          rewards[subjectId] = { points: 150 };
+          rewards[subjectId] = { points: protagPts };
+          summaryNote = `¡Jugada perfecta! Acertantes ganan por velocidad y ${subjectPlayer.name} se lleva +${protagPts} pts (x1.5).`;
         }
-        summaryNote = `¡Punto perfecto estilo Dixit! Acertantes +100 pts y ${subjectPlayer?.name} +150 pts (x1.5).`;
       }
     } else {
-      // Global majority minigames (most_likely, would_you_rather, never_have_i, unpopular_opinion)
-      const maxVotes = Math.max(...counts);
-      winningOption = counts.findIndex((c) => c === maxVotes);
-      if (winningOption < 0) winningOption = 0;
+      // MAJORITY ("¿Qué elegiría la mayoría?") — Most voted option(s) + speed bonus!
+      const maxVotes = Math.max(...counts, 1);
+      const topIndices = counts
+        .map((c, idx) => (c === maxVotes ? idx : -1))
+        .filter((idx) => idx !== -1);
+      winningOption = topIndices[0] ?? 0;
 
       for (const p of room.players) {
-        if (mg.votes[p.id] === winningOption) {
+        if (topIndices.includes(mg.votes[p.id])) {
+          const pts = this.calcSpeedPoints(mg.voteTimes?.[p.id], mg.startedAt, mg.durationMs);
           winners.push(p.id);
-          p.points = (p.points || 0) + 100;
+          p.points = (p.points || 0) + pts;
           p.mood = 'dance';
-          rewards[p.id] = { points: 100 };
+          rewards[p.id] = { points: pts };
         }
       }
-      summaryNote = '¡La mayoría se lleva +100 pts para gastar en la Tienda de Puteo!';
+      summaryNote = '¡Quienes coincidieron con la mayoría ganan puntos según su rapidez!';
     }
 
     mg.results = {

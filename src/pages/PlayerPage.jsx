@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Dices, CheckCircle2, ArrowLeft, Flame, Sparkles, Trophy, X, ShoppingBag } from 'lucide-react';
 import { getSocket } from '../utils/socket.js';
 import { cropImageFileToSquareDataUrl } from '../utils/imageCrop.js';
-import { PLAYER_COLORS, SHOP_ITEMS, TOTAL_TILES } from '../../shared/boardData.js';
+import { PLAYER_COLORS, SHOP_ITEMS, MINIGAME_META, TOTAL_TILES } from '../../shared/boardData.js';
 import AvatarCircle from '../components/AvatarCircle.jsx';
+import { sfx } from '../utils/sounds.js';
 
 const KAHOOT_BTNS = [
   { label: 'A', bg: '#ef4444', shadow: '#b91c1c' },
@@ -335,11 +336,41 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
   const activePlayer = roomState?.players?.[roomState.currentPlayerIndex];
   const isMyTurn = Boolean(me && activePlayer && me.id === activePlayer.id);
 
+  const [mgSecondsLeft, setMgSecondsLeft] = useState(20);
+  const lastBeepSecRef = useRef(-1);
+
   useEffect(() => {
     if (isMyTurn && roomState?.phase === 'TURN_READY' && navigator.vibrate) {
       navigator.vibrate([120, 60, 120]);
     }
   }, [isMyTurn, roomState?.phase]);
+
+  // Live mobile countdown timer + pip-pip-pip audio beep during minigames!
+  useEffect(() => {
+    if (roomState?.phase !== 'MINIGAME_VOTE' || !roomState?.minigame?.endsAt) {
+      lastBeepSecRef.current = -1;
+      return;
+    }
+    const endsAt = roomState.minigame.endsAt;
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setMgSecondsLeft(rem);
+      if (rem !== lastBeepSecRef.current) {
+        lastBeepSecRef.current = rem;
+        if (myVote === null) {
+          if (rem > 0) {
+            sfx.countdownBeep(rem <= 5);
+            if (rem <= 5 && navigator.vibrate) navigator.vibrate(35);
+          } else {
+            sfx.timeUp();
+          }
+        }
+      }
+    };
+    tick();
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+  }, [roomState?.phase, roomState?.minigame?.id, roomState?.minigame?.endsAt, myVote]);
 
   const handleRoll = () => {
     if (!roomState || !me) return;
@@ -625,13 +656,9 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
   // CONNECTED CONTROLLER SCREEN
   const mg = roomState.minigame;
   const isSubject = mg && me && mg.subjectPlayerId === me.id;
-  const isMajorityMode =
-    mg &&
-    (mg.type === 'most_likely' ||
-      mg.type === 'would_you_rather' ||
-      mg.type === 'never_have_i' ||
-      mg.type === 'unpopular_opinion' ||
-      mg.type === 'quick_quiz');
+  const isMajorityMode = mg && mg.type === 'majority';
+  const isTriviaMode = mg && mg.type === 'trivia';
+  const mgMeta = (mg && MINIGAME_META[mg.type]) || MINIGAME_META.what_would;
   const subjectPlayer = mg ? roomState.players.find((p) => p.id === mg.subjectPlayerId) : null;
 
   return (
@@ -933,12 +960,44 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
 
         {roomState.phase === 'MINIGAME_VOTE' && mg && (
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* BIG LIVE COUNTDOWN TIMER ON MOBILE */}
             <div
               style={{
-                background: mg.category === 'spicy' ? '#9f1239' : '#065f46',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+              }}
+            >
+              <div
+                className="font-display"
+                style={{
+                  fontSize: 42,
+                  lineHeight: 1,
+                  padding: '8px 24px',
+                  borderRadius: 999,
+                  background: mgSecondsLeft <= 5 ? '#dc2626' : '#0f172a',
+                  border: `3px solid ${mgSecondsLeft <= 5 ? '#fca5a5' : mgMeta.color}`,
+                  color: mgSecondsLeft <= 5 ? '#ffffff' : '#fde047',
+                  boxShadow:
+                    mgSecondsLeft <= 5
+                      ? '0 0 24px rgba(239,68,68,0.65)'
+                      : '0 6px 18px rgba(0,0,0,0.35)',
+                  transform: mgSecondsLeft <= 5 ? 'scale(1.06)' : 'scale(1)',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {mgSecondsLeft}s
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: mgMeta.color,
                 padding: '12px 14px',
                 borderRadius: 16,
                 textAlign: 'center',
+                boxShadow: '0 6px 18px rgba(0,0,0,0.28)',
               }}
             >
               <div
@@ -948,17 +1007,19 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 5,
-                  opacity: 0.9,
+                  opacity: 0.95,
                 }}
               >
-                {mg.category === 'spicy' ? <Flame size={15} /> : <Sparkles size={15} />}
-                {isMajorityMode
-                  ? '¡VOTA TU OPCIÓN FAVORITA!'
-                  : isSubject
-                    ? '¡ELIGE LO QUE HARÍAS TÚ!'
-                    : `¿QUÉ ELEGIRÁ ${subjectPlayer?.name?.toUpperCase()}?`}
+                {mg.type === 'spicy' ? <Flame size={15} /> : <Sparkles size={15} />}
+                {isTriviaMode
+                  ? '¡ACIERTO RÁPIDO = MÁS PUNTOS!'
+                  : isMajorityMode
+                    ? '¡VOTA CON LA MAYORÍA!'
+                    : isSubject
+                      ? '¡ELIGE LO QUE HARÍAS TÚ!'
+                      : `¿QUÉ ELEGIRÁ ${subjectPlayer?.name?.toUpperCase()}?`}
               </div>
-              <div style={{ fontSize: 15, fontWeight: 800, marginTop: 6, lineHeight: 1.3 }}>
+              <div style={{ fontSize: 16, fontWeight: 800, marginTop: 6, lineHeight: 1.3 }}>
                 {mg.prompt}
               </div>
             </div>

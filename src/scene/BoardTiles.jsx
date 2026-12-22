@@ -1,7 +1,14 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BOARD_TILES, TILE_META } from '../../shared/boardData.js';
+import { BOARD_TILES, MINIGAME_META, TILE_META } from '../../shared/boardData.js';
+
+function getTileMeta(tile) {
+  if (tile.type === 'minigame' && tile.minigameType && MINIGAME_META[tile.minigameType]) {
+    return MINIGAME_META[tile.minigameType];
+  }
+  return TILE_META[tile.type] || TILE_META.normal;
+}
 
 function createTileTexture(tile) {
   const canvas = document.createElement('canvas');
@@ -9,7 +16,7 @@ function createTileTexture(tile) {
   canvas.height = 192;
   const ctx = canvas.getContext('2d');
 
-  const meta = TILE_META[tile.type] || TILE_META.normal;
+  const meta = getTileMeta(tile);
 
   // Glossy tile fill
   ctx.fillStyle = meta.color;
@@ -62,8 +69,8 @@ function createTileTexture(tile) {
       ctx.font = 'bold 52px Fredoka, sans-serif';
       ctx.fillText(`⛩️${tile.value || 4}+`, 96, 76);
     } else if (tile.type === 'minigame') {
-      ctx.font = 'bold 66px Fredoka, sans-serif';
-      ctx.fillText('★', 96, 76);
+      ctx.font = 'bold 62px Fredoka, sans-serif';
+      ctx.fillText(meta.icon || '★', 96, 76);
     } else if (tile.type === 'chaos') {
       ctx.font = 'bold 68px Fredoka, sans-serif';
       ctx.fillText('?', 96, 76);
@@ -87,7 +94,7 @@ function createTileTexture(tile) {
 
 function TileMesh({ tile, isActive }) {
   const ringRef = useRef();
-  const meta = TILE_META[tile.type] || TILE_META.normal;
+  const meta = getTileMeta(tile);
   const texture = useMemo(() => createTileTexture(tile), [tile]);
 
   useFrame(({ clock }) => {

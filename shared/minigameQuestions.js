@@ -1,6 +1,11 @@
-// 7 Distinct Fast Kahoot-Style Minigames (60+ punchy Spanish questions, Dixit-style & Global!)
+// 4 Core Fast Kahoot-Style Minigames (64 punchy Spanish questions!)
+// 1. what_would (Blue)   — "¿Qué haría X?" (Dixit + speed scoring)
+// 2. spicy      (Red)    — "Modo Spicy +18" (Dixit + speed scoring)
+// 3. trivia     (Green)  — "Info General" (Correct answer + speed scoring)
+// 4. majority   (Purple) — "¿Qué elegiría la mayoría?" (Most voted + speed scoring)
+
 export const MINIGAME_BANK = [
-  // === 1. WHAT_WOULD ("Acierta qué haría {player}..." — Dixit-style scoring!) ===
+  // ==================== 1. WHAT_WOULD (AZUL) ====================
   {
     id: 'ww-super',
     type: 'what_would',
@@ -58,398 +63,440 @@ export const MINIGAME_BANK = [
     options: ['Decir "pensaba"', 'Fingir mareo', 'Reír nervioso', 'Seguir dormido'],
   },
   {
-    id: 'ww-disfraz',
+    id: 'ww-coche',
     type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si raya un coche aparcando y no hay nadie mirando?',
+    options: ['Dejar nota', 'Huir rápido', 'Mirar cámaras', 'Fingir que nada'],
+  },
+  {
+    id: 'ww-cuenta',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si le traen mal la cuenta cobrándole 40€ de menos?',
+    options: ['Avisar', 'Pagar y huir', 'Dejar propina', 'Reírse bajo'],
+  },
+  {
+    id: 'ww-ex-calle',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si se cruza de frente con su ex en una calle estrecha?',
+    options: ['Cruzar acera', 'Saludar feliz', 'Entrar a tienda', 'Hablar 10 min'],
+  },
+  {
+    id: 'ww-nombre',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si lleva 20 min hablando con alguien y no sabe su nombre?',
+    options: ['Decir "tío/a"', 'Preguntarlo ya', 'Mirar su IG', 'Huir al baño'],
+  },
+  {
+    id: 'ww-avion',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si un bebé llora sin parar en un vuelo de 8 horas?',
+    options: ['Cascos a tope', 'Mirar mal', 'Hacerle burla', 'Dormir igual'],
+  },
+  {
+    id: 'ww-policia',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si le para la policía por saltarse un semáforo en ámbar?',
+    options: ['Pedir perdón', 'Poner excusa', 'Hacerse el tonto', 'Discutir'],
+  },
+  {
+    id: 'ww-famoso',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si ve a su ídolo comiendo tranquilo en un restaurante?',
+    options: ['Pedir foto ya', 'Mirar de lejos', 'No molestar', 'Mandar nota'],
+  },
+  {
+    id: 'ww-regalo',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si le regalan algo horrible delante de todos?',
+    options: ['Fingir ilusión', 'Cara rara', 'Revenderlo', 'Decir la verdad'],
+  },
+
+  // ==================== 2. SPICY +18 (ROJO/ROSA PICANTE) ====================
+  {
+    id: 'sp-pose',
+    type: 'spicy',
     category: 'spicy',
-    prompt: '¿Qué haría {player} si su pareja propone un rol raro en la cama?',
+    prompt: '¿Qué postura preferiría {player} en una noche intensa?',
+    options: ['Arriba mandando', 'Perrito', 'Misionero top', 'Improvisar'],
+  },
+  {
+    id: 'sp-sumiso',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: 'En la cama, ¿a {player} le importaría ser sumiso/a?',
+    options: ['Sí, le encanta', 'No, prefiere mandar'],
+  },
+  {
+    id: 'sp-disfraz',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: '¿Qué haría {player} si su pareja propone un juego de rol raro en la cama?',
     options: ['Dar el 100%', 'Partirse de risa', 'Solo sin luz', 'Decir que no'],
   },
   {
-    id: 'ww-crush',
-    type: 'what_would',
+    id: 'sp-luz',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: '¿Cómo lo prefiere {player} normalmente?',
+    options: ['Luz encendida', 'A oscuras', 'Luz tenue', 'Da igual'],
+  },
+  {
+    id: 'sp-trio',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: 'Si su pareja le propone hacer un trío, ¿{player} aceptaría?',
+    options: ['Sí, de cabeza', 'No, ni loco/a'],
+  },
+  {
+    id: 'sp-lugar',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: '¿Dónde le daría más morbo a {player} hacerlo?',
+    options: ['En la playa', 'En un coche', 'En un ascensor', 'Solo en cama'],
+  },
+  {
+    id: 'sp-crush3am',
+    type: 'spicy',
     category: 'spicy',
     prompt: '¿Qué haría {player} si su crush le escribe "¿despiert@?" a las 3 AM?',
     options: ['Responder ya', 'Hacerse esperar', 'Captura al grupo', 'Ignorarlo'],
   },
   {
-    id: 'ww-cita-ex',
-    type: 'what_would',
+    id: 'sp-esposas',
+    type: 'spicy',
     category: 'spicy',
-    prompt: '¿Qué haría {player} si en una cita le dicen que aún viven con su ex?',
-    options: ['Huir ya', 'Seguir chisme', 'Decir "red flag"', 'Quedarse igual'],
+    prompt: '¿A {player} le gustaría usar esposas o vendas en la cama?',
+    options: ['Sí, qué morbo', 'No, paso'],
   },
   {
-    id: 'ww-foto',
-    type: 'what_would',
+    id: 'sp-foto',
+    type: 'spicy',
     category: 'spicy',
     prompt: '¿Qué haría {player} si sube por error una foto picante a Instagram?',
     options: ['Borrar cuenta', 'Dejarla puesta', 'Subir paisajes', 'Ver quién vio'],
   },
   {
-    id: 'ww-hotel',
-    type: 'what_would',
+    id: 'sp-ex-noche',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: '¿{player} volvería a liarse una noche con su ex si nadie se entera?',
+    options: ['Sí, caería', 'No, nunca'],
+  },
+  {
+    id: 'sp-hotel',
+    type: 'spicy',
     category: 'spicy',
     prompt: '¿Qué haría {player} si los vecinos de hotel hacen ruido apasionado a las 3 AM?',
-    options: ['Aplaudir fuerte', 'Ponerse cascos', 'Golpear pared', 'Cotillear'],
+    options: ['Aplaudir fuerte', 'Ponerse cascos', 'Competir más', 'Cotillear'],
   },
   {
-    id: 'ww-ex-calle',
-    type: 'what_would',
+    id: 'sp-primeracita',
+    type: 'spicy',
     category: 'spicy',
-    prompt: '¿Qué haría {player} si se cruza de frente con su ex en una calle estrecha?',
-    options: ['Cruzar acera', 'Saludar feliz', 'Entrar a tienda', 'Hablar 10 min'],
+    prompt: '¿{player} se acostaría con alguien en la primera cita si hay química?',
+    options: ['Sí, claro', 'No, prefiere esperar'],
+  },
+  {
+    id: 'sp-grabar',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: 'Si le piden grabar un vídeo íntimo privado, ¿{player} aceptaría?',
+    options: ['Sí, sin caras', 'No, jamás'],
+  },
+  {
+    id: 'sp-duracion',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: '¿Qué prefiere {player} en la cama?',
+    options: ['Rápido e intenso', 'Lento y largo', 'Mañanero', 'Con música'],
+  },
+  {
+    id: 'sp-infiel-famoso',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: 'Si {player} tuviera "pase libre" con un famoso/a, ¿lo usaría?',
+    options: ['Sí, sin dudar', 'No, fiel 100%'],
+  },
+  {
+    id: 'sp-dirtytalk',
+    type: 'spicy',
+    category: 'spicy',
+    prompt: '¿A {player} le pone que le hablen sucio al oído?',
+    options: ['Sí, muchísimo', 'No, le da risa'],
   },
 
-  // === 2. MOST_LIKELY ("¿Quién es más probable que...?" — Votes on actual players!) ===
+  // ==================== 3. TRIVIA / INFO GENERAL (VERDE) ====================
   {
-    id: 'ml-carcel',
-    type: 'most_likely',
+    id: 'tr-fruta-espana',
+    type: 'trivia',
     category: 'normal',
-    prompt: '¿Quién es más probable que acabe detenido por una tontería?',
+    prompt: '¿Cuál es la fruta que más se come en España?',
+    options: ['Naranja', 'Manzana', 'Pera', 'Fresa'],
+    correctIndex: 0,
   },
   {
-    id: 'ml-millonario',
-    type: 'most_likely',
+    id: 'tr-oceano',
+    type: 'trivia',
     category: 'normal',
-    prompt: '¿Quién es más probable que se haga millonario por pura suerte?',
-  },
-  {
-    id: 'ml-boda',
-    type: 'most_likely',
-    category: 'normal',
-    prompt: '¿Quién es más probable que llore primero en una boda?',
-  },
-  {
-    id: 'ml-tarde',
-    type: 'most_likely',
-    category: 'normal',
-    prompt: '¿Quién es más probable que llegue 1 hora tarde a su propia boda?',
-  },
-  {
-    id: 'ml-famoso',
-    type: 'most_likely',
-    category: 'normal',
-    prompt: '¿Quién es más probable que se haga viral por un ridículo en TikTok?',
-  },
-  {
-    id: 'ml-ex',
-    type: 'most_likely',
-    category: 'spicy',
-    prompt: '¿Quién es más probable que vuelva con su ex a las 4 de la mañana?',
-  },
-  {
-    id: 'ml-fiesta',
-    type: 'most_likely',
-    category: 'spicy',
-    prompt: '¿Quién es más probable que ligue hoy con un desconocido?',
-  },
-  {
-    id: 'ml-secreto',
-    type: 'most_likely',
-    category: 'spicy',
-    prompt: '¿Quién es más probable que tenga un perfil secreto en redes?',
-  },
-  {
-    id: 'ml-tinder',
-    type: 'most_likely',
-    category: 'spicy',
-    prompt: '¿Quién es más probable que tenga una cita desastrosa esta semana?',
-  },
-  {
-    id: 'ml-celoso',
-    type: 'most_likely',
-    category: 'spicy',
-    prompt: '¿Quién es más probable que mire el móvil de su pareja a escondidas?',
-  },
-
-  // === 3. WOULD_YOU_RATHER ("¿Qué prefieres?" — 2 Giant Buttons!) ===
-  {
-    id: 'wyr-dinero',
-    type: 'would_you_rather',
-    category: 'normal',
-    prompt: '¿Qué prefieres?',
-    options: ['1 millón hoy', '5.000€ al mes'],
-  },
-  {
-    id: 'wyr-poder',
-    type: 'would_you_rather',
-    category: 'normal',
-    prompt: '¿Qué superpoder prefieres?',
-    options: ['Ser invisible', 'Leer mentes'],
-  },
-  {
-    id: 'wyr-viaje',
-    type: 'would_you_rather',
-    category: 'normal',
-    prompt: '¿Qué prefieres para siempre?',
-    options: ['Solo playa', 'Solo montaña'],
-  },
-  {
-    id: 'wyr-sinmovil',
-    type: 'would_you_rather',
-    category: 'normal',
-    prompt: '¿Qué prefieres dejar un año?',
-    options: ['Sin móvil', 'Sin música'],
-  },
-  {
-    id: 'wyr-tiempo',
-    type: 'would_you_rather',
-    category: 'normal',
-    prompt: '¿Qué prefieres?',
-    options: ['Ver el futuro', 'Cambiar pasado'],
-  },
-  {
-    id: 'wyr-spicy1',
-    type: 'would_you_rather',
-    category: 'spicy',
-    prompt: '¿Qué prefieres que vean tus padres?',
-    options: ['Tu historial', 'Tus chats'],
-  },
-  {
-    id: 'wyr-spicy2',
-    type: 'would_you_rather',
-    category: 'spicy',
-    prompt: '¿Qué prefieres en una cita?',
-    options: ['Beso robado', 'Cena de lujo'],
-  },
-  {
-    id: 'wyr-spicy3',
-    type: 'would_you_rather',
-    category: 'spicy',
-    prompt: '¿Qué prefieres saber?',
-    options: ['Quién te odia', 'Quién te desea'],
-  },
-  {
-    id: 'wyr-spicy4',
-    type: 'would_you_rather',
-    category: 'spicy',
-    prompt: '¿Qué prefieres confesar ahora?',
-    options: ['Mayor mentira', 'Último crush'],
-  },
-
-  // === 4. HOT_TAKE ("Acierta la opinión / Confesión de {player}" — Dixit-style!) ===
-  {
-    id: 'ht-stalker',
-    type: 'hot_take',
-    category: 'normal',
-    prompt: '¿{player} ha stalkeado a alguien hasta fotos de hace 5 años?',
-    options: ['Sí, obvio', 'Alguna vez', 'Jamás', 'Peor aún'],
-  },
-  {
-    id: 'ht-mentira',
-    type: 'hot_take',
-    category: 'normal',
-    prompt: '¿{player} ha fingido estar enfermo para no ir a un plan?',
-    options: ['Mil veces', 'Una vez', 'Nunca', 'Hoy mismo'],
-  },
-  {
-    id: 'ht-ducha',
-    type: 'hot_take',
-    category: 'normal',
-    prompt: '¿{player} canta conciertos enteros en la ducha?',
-    options: ['Todos los días', 'A veces', 'Jamás', 'Con baile'],
-  },
-  {
-    id: 'ht-crush-amigo',
-    type: 'hot_take',
-    category: 'spicy',
-    prompt: '¿{player} se liaría con alguien de esta sala por 1.000€?',
-    options: ['Gratis', 'Por 1.000€ sí', 'Ni loco', 'Depende quién'],
-  },
-  {
-    id: 'ht-ghosting',
-    type: 'hot_take',
-    category: 'spicy',
-    prompt: '¿{player} ha hecho ghosting alguna vez sin dar explicaciones?',
-    options: ['Sí, culpable', 'Solo una vez', 'Jamás', 'Me lo hicieron'],
-  },
-  {
-    id: 'ht-relacion-abierta',
-    type: 'hot_take',
-    category: 'spicy',
-    prompt: '¿Qué opina {player} de tener una relación abierta?',
-    options: ['Ni de broma', 'Lo probaría', 'Me encanta', 'Solo verano'],
-  },
-
-  // === 5. NEVER_HAVE_I ("Yo nunca nunca..." — 2 Giant Buttons) ===
-  {
-    id: 'nhi-mentir-edad',
-    type: 'never_have_i',
-    category: 'normal',
-    prompt: 'Yo nunca nunca he mentido sobre mi edad para entrar en un sitio.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-  {
-    id: 'nhi-robar-vaso',
-    type: 'never_have_i',
-    category: 'normal',
-    prompt: 'Yo nunca nunca me he llevado un vaso de un bar a casa.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-  {
-    id: 'nhi-dormir-clase',
-    type: 'never_have_i',
-    category: 'normal',
-    prompt: 'Yo nunca nunca me he quedado dormido en clase o en el trabajo.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-  {
-    id: 'nhi-colarse',
-    type: 'never_have_i',
-    category: 'normal',
-    prompt: 'Yo nunca nunca me he colado en el metro, bus o cine sin pagar.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-  {
-    id: 'nhi-ex-borracho',
-    type: 'never_have_i',
-    category: 'spicy',
-    prompt: 'Yo nunca nunca he escrito a un ex estando borracho.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-  {
-    id: 'nhi-beso-desconocido',
-    type: 'never_have_i',
-    category: 'spicy',
-    prompt: 'Yo nunca nunca me he liado con alguien sin saber ni su nombre.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-  {
-    id: 'nhi-mentir-pareja',
-    type: 'never_have_i',
-    category: 'spicy',
-    prompt: 'Yo nunca nunca he revisado el móvil de una pareja a escondidas.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-  {
-    id: 'nhi-playa-noche',
-    type: 'never_have_i',
-    category: 'spicy',
-    prompt: 'Yo nunca nunca me he bañado sin ropa en la playa o piscina.',
-    options: ['Yo SÍ', 'Yo NUNCA'],
-  },
-
-  // === 6. UNPOPULAR_OPINION ("Dilema Exprés" — Majority wins!) ===
-  {
-    id: 'uo-pina-pizza',
-    type: 'unpopular_opinion',
-    category: 'normal',
-    prompt: 'Dilema serio: ¿Pizza con piña?',
-    options: ['Delicia', 'Delito', 'Da igual', 'Solo gratis'],
-  },
-  {
-    id: 'uo-tortilla',
-    type: 'unpopular_opinion',
-    category: 'normal',
-    prompt: 'Dilema nacional: ¿Tortilla de patatas?',
-    options: ['Con cebolla', 'Sin cebolla', 'Poco hecha', 'Bien cuajada'],
-  },
-  {
-    id: 'uo-primera-cita',
-    type: 'unpopular_opinion',
-    category: 'normal',
-    prompt: 'En una primera cita, ¿quién paga la cuenta?',
-    options: ['A medias', 'Quien invita', 'A suertes', 'El más rico'],
-  },
-  {
-    id: 'uo-infidelidad',
-    type: 'unpopular_opinion',
-    category: 'spicy',
-    prompt: '¿Perdonarías un beso borracho de tu pareja?',
-    options: ['Jamás', 'Depende', 'Sí, una vez', 'Hago igual'],
-  },
-  {
-    id: 'uo-amigos-ex',
-    type: 'unpopular_opinion',
-    category: 'spicy',
-    prompt: '¿Se puede ser mejor amigo de tu ex?',
-    options: ['Sí, normal', 'Imposible', 'Años después', 'Trampa mortal'],
-  },
-
-  // === 7. QUICK_QUIZ ("Reto Relámpago" — 1 Correct Answer!) ===
-  {
-    id: 'qq-planeta',
-    type: 'quick_quiz',
-    category: 'normal',
-    prompt: 'Reto relámpago: ¿Cuál es el planeta más grande del sistema solar?',
-    options: ['Saturno', 'Júpiter', 'Neptuno', 'Marte'],
+    prompt: '¿Cuál es el océano más grande del planeta?',
+    options: ['Atlántico', 'Pacífico', 'Índico', 'Ártico'],
     correctIndex: 1,
   },
   {
-    id: 'qq-huesos',
-    type: 'quick_quiz',
+    id: 'tr-planeta',
+    type: 'trivia',
     category: 'normal',
-    prompt: 'Reto relámpago: ¿Cuántos corazones tiene un pulpo?',
-    options: ['Uno', 'Dos', 'Tres', 'Cuatro'],
-    correctIndex: 2,
-  },
-  {
-    id: 'qq-australia',
-    type: 'quick_quiz',
-    category: 'normal',
-    prompt: 'Reto relámpago: ¿Cuál es la capital de Australia?',
-    options: ['Sídney', 'Melbourne', 'Canberra', 'Perth'],
-    correctIndex: 2,
-  },
-  {
-    id: 'qq-mario',
-    type: 'quick_quiz',
-    category: 'normal',
-    prompt: 'Reto relámpago: ¿Qué fruta come Yoshi para escupir fuego?',
-    options: ['Manzana', 'Guindilla', 'Plátano', 'Sandía'],
+    prompt: '¿Qué planeta del sistema solar tiene más lunas confirmadas?',
+    options: ['Marte', 'Saturno', 'Venus', 'Neptuno'],
     correctIndex: 1,
   },
   {
-    id: 'qq-minutos',
-    type: 'quick_quiz',
+    id: 'tr-huesos',
+    type: 'trivia',
     category: 'normal',
-    prompt: 'Reto relámpago: ¿Cuántos minutos tiene un día entero?',
-    options: ['1.240', '1.440', '1.600', '2.400'],
+    prompt: '¿Cuántos huesos tiene un cuerpo humano adulto?',
+    options: ['186', '206', '236', '256'],
     correctIndex: 1,
   },
   {
-    id: 'qq-oceano',
-    type: 'quick_quiz',
+    id: 'tr-pais-peq',
+    type: 'trivia',
     category: 'normal',
-    prompt: 'Reto relámpago: ¿Cuál es el océano más grande del mundo?',
-    options: ['Atlántico', 'Índico', 'Pacífico', 'Ártico'],
-    correctIndex: 2,
-  },
-  {
-    id: 'qq-huesos-humanos',
-    type: 'quick_quiz',
-    category: 'normal',
-    prompt: 'Reto relámpago: ¿Cuántos huesos tiene el cuerpo humano adulto?',
-    options: ['186', '206', '226', '256'],
-    correctIndex: 1,
-  },
-  {
-    id: 'qq-pais-pequeno',
-    type: 'quick_quiz',
-    category: 'normal',
-    prompt: 'Reto relámpago: ¿Cuál es el país más pequeño del mundo?',
+    prompt: '¿Cuál es el país más pequeño del mundo?',
     options: ['Mónaco', 'Andorra', 'Vaticano', 'Malta'],
     correctIndex: 2,
   },
+  {
+    id: 'tr-capital-aus',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Cuál es la capital de Australia?',
+    options: ['Sídney', 'Melbourne', 'Canberra', 'Brisbane'],
+    correctIndex: 2,
+  },
+  {
+    id: 'tr-rio-espana',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Cuál es el río más largo de la península ibérica?',
+    options: ['Ebro', 'Tajo', 'Duero', 'Guadalquivir'],
+    correctIndex: 1,
+  },
+  {
+    id: 'tr-elemento-oro',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Cuál es el símbolo químico del oro?',
+    options: ['Ag', 'Or', 'Au', 'Fe'],
+    correctIndex: 2,
+  },
+  {
+    id: 'tr-mondial-esp',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿En qué año ganó España el Mundial de fútbol en Sudáfrica?',
+    options: ['2008', '2010', '2012', '2014'],
+    correctIndex: 1,
+  },
+  {
+    id: 'tr-corazones-pulpo',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Cuántos corazones tiene un pulpo?',
+    options: ['1', '2', '3', '4'],
+    correctIndex: 2,
+  },
+  {
+    id: 'tr-monte-esp',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Cuál es la montaña más alta de España?',
+    options: ['Mulhacén', 'Teide', 'Aneto', 'Veleta'],
+    correctIndex: 1,
+  },
+  {
+    id: 'tr-idioma',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Cuál es el idioma con más hablantes nativos del mundo?',
+    options: ['Inglés', 'Español', 'Chino mandarín', 'Hindi'],
+    correctIndex: 2,
+  },
+  {
+    id: 'tr-mona-lisa',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿En qué museo está expuesta la Mona Lisa?',
+    options: ['El Prado', 'Louvre', 'British Museum', 'Uffizi'],
+    correctIndex: 1,
+  },
+  {
+    id: 'tr-velocidad-luz',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Qué animal es el mamífero terrestre más rápido?',
+    options: ['León', 'Guepardo', 'Caballo', 'Gacela'],
+    correctIndex: 1,
+  },
+  {
+    id: 'tr-planeta-rojo',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿Qué planeta es conocido como el planeta rojo?',
+    options: ['Venus', 'Marte', 'Júpiter', 'Mercurio'],
+    correctIndex: 1,
+  },
+  {
+    id: 'tr-continentes',
+    type: 'trivia',
+    category: 'normal',
+    prompt: '¿En qué continente está el desierto del Sáhara?',
+    options: ['Asia', 'África', 'América', 'Oceanía'],
+    correctIndex: 1,
+  },
+
+  // ==================== 4. MAJORITY / ¿QUÉ ELEGIRÍA LA MAYORÍA? (MORADO) ====================
+  {
+    id: 'mj-concierto',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'En este grupo, ¿la mayoría preferiría ir a un concierto de...?',
+    options: ['BTS', 'Bad Bunny', 'Taylor Swift', 'Rock clásico'],
+  },
+  {
+    id: 'mj-vacaciones',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'En este grupo, ¿qué elegiría la mayoría para vacaciones?',
+    options: ['Playa y fiesta', 'Montaña y relax'],
+  },
+  {
+    id: 'mj-cena',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'Si pedimos cena ahora, ¿qué elegiría la mayoría del grupo?',
+    options: ['Pizza', 'Sushi', 'Hamburguesa', 'Tacos'],
+  },
+  {
+    id: 'mj-sin',
+    type: 'majority',
+    category: 'normal',
+    prompt: '¿Qué preferiría la mayoría de este grupo?',
+    options: ['1 mes sin móvil', '1 mes sin salir'],
+  },
+  {
+    id: 'mj-poder',
+    type: 'majority',
+    category: 'normal',
+    prompt: '¿Qué superpoder elegiría la mayoría del grupo?',
+    options: ['Volar', 'Invisibilidad', 'Leer mentes', 'Parar tiempo'],
+  },
+  {
+    id: 'mj-tortilla',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'Debate eterno: ¿cómo prefiere la tortilla la mayoría aquí?',
+    options: ['Con cebolla', 'Sin cebolla'],
+  },
+  {
+    id: 'mj-plan',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'Viernes noche: ¿qué elegiría la mayoría de este grupo?',
+    options: ['Discoteca', 'Casa y juegos', 'Cena chill', 'Dormir pronto'],
+  },
+  {
+    id: 'mj-dinero-amor',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'En este grupo, ¿qué elegiría la mayoría?',
+    options: ['Ser millonario', 'Amor perfecto'],
+  },
+  {
+    id: 'mj-viaje',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'Viaje gratis mañana: ¿a dónde iría la mayoría?',
+    options: ['Japón', 'Nueva York', 'Maldivas', 'Ibiza'],
+  },
+  {
+    id: 'mj-mascota',
+    type: 'majority',
+    category: 'normal',
+    prompt: '¿Qué animal preferiría tener la mayoría aquí?',
+    options: ['Perro', 'Gato'],
+  },
+  {
+    id: 'mj-estacion',
+    type: 'majority',
+    category: 'normal',
+    prompt: '¿Qué estación del año prefiere la mayoría del grupo?',
+    options: ['Verano', 'Invierno', 'Primavera', 'Otoño'],
+  },
+  {
+    id: 'mj-pizza-pina',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'Pizza con piña: ¿qué votaría la mayoría de este grupo?',
+    options: ['Sí, está buena', 'No, delito'],
+  },
+  {
+    id: 'mj-madrugar',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'En este grupo, ¿la mayoría es más de...?',
+    options: ['Trasnochar', 'Madrugar'],
+  },
+  {
+    id: 'mj-bebida',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'De fiesta, ¿qué pide la mayoría de este grupo?',
+    options: ['Cerveza', 'Copas', 'Vino / Tinto', 'Sin alcohol'],
+  },
+  {
+    id: 'mj-cine',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'Noche de peli: ¿qué género elegiría la mayoría?',
+    options: ['Comedia', 'Terror', 'Acción', 'Ciencia ficción'],
+  },
+  {
+    id: 'mj-tiempo',
+    type: 'majority',
+    category: 'normal',
+    prompt: 'Si pudieras viajar en el tiempo, ¿qué elegiría la mayoría?',
+    options: ['Ir al pasado', 'Ir al futuro'],
+  },
 ];
 
-export function pickMinigame(mode = 'mix', usedIds = [], playerCount = 1, lastType = null) {
-  let pool = MINIGAME_BANK;
-  if (mode === 'normal') {
-    pool = pool.filter((q) => q.category === 'normal');
-  } else if (mode === 'spicy') {
-    pool = pool.filter((q) => q.category === 'spicy');
+export function pickMinigame(mode = 'mix', usedIds = [], playerCount = 2, lastType = null, preferredType = null) {
+  let pool = MINIGAME_BANK.filter((q) => {
+    if (mode === 'normal' && q.type === 'spicy') return false;
+    if (mode === 'spicy' && q.type === 'what_would') return false;
+    return true;
+  });
+
+  if (preferredType) {
+    const byPreferred = pool.filter((q) => q.type === preferredType);
+    if (byPreferred.length > 0) pool = byPreferred;
   }
 
-  if (playerCount < 2) {
-    pool = pool.filter((q) => q.type !== 'most_likely');
+  let unused = pool.filter((q) => !usedIds.includes(q.id));
+  if (unused.length === 0) unused = pool;
+
+  if (!preferredType && lastType) {
+    const differentType = unused.filter((q) => q.type !== lastType);
+    if (differentType.length > 0) unused = differentType;
   }
 
-  let available = pool.filter((q) => !usedIds.includes(q.id));
-  if (available.length === 0) available = pool;
-
-  const varied = lastType ? available.filter((q) => q.type !== lastType) : available;
-  const finalPool = varied.length > 0 ? varied : available;
-
-  return finalPool[Math.floor(Math.random() * finalPool.length)];
+  return unused[Math.floor(Math.random() * unused.length)];
 }

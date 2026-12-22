@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -8,16 +8,65 @@ import PlayerPawn from './PlayerPawn.jsx';
 import Dice3D from './Dice3D.jsx';
 import { BOARD_TILES } from '../../shared/boardData.js';
 
-function CameraDirector({ roomState, controlsRef, cameraMode, userInteractingRef, pawnPositionsRef }) {
+function CameraDirector({ roomState, controlsRef, cameraMode, userInteractingRef, pawnPositionsRef, onUserCameraMove }) {
   const targetVec = useRef(new THREE.Vector3(0, 4.6, -0.5));
   const camPosVec = useRef(new THREE.Vector3(0, 12.8, 22.5));
 
   useFrame(({ clock, camera }, delta) => {
+    const dt = Math.min(delta, 0.05);
+
+    // PlayStation / Gamepad Analog Stick & Trigger 3D Camera Control (works in PS4/PS5 & Smart TV browsers!)
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = pads && Array.from(pads).find((p) => p && p.connected);
+    if (gp && controlsRef.current) {
+      const dead = 0.22;
+      const rx = Math.abs(gp.axes[2] || 0) > dead ? gp.axes[2] : 0;
+      const ry = Math.abs(gp.axes[3] || 0) > dead ? gp.axes[3] : 0;
+      const lx = Math.abs(gp.axes[0] || 0) > dead ? gp.axes[0] : 0;
+      const ly = Math.abs(gp.axes[1] || 0) > dead ? gp.axes[1] : 0;
+      const l2 = gp.buttons[6]?.value || 0;
+      const r2 = gp.buttons[7]?.value || 0;
+
+      if (rx !== 0 || ry !== 0 || lx !== 0 || ly !== 0 || l2 > 0.15 || r2 > 0.15) {
+        if (!userInteractingRef.current) {
+          userInteractingRef.current = true;
+          if (onUserCameraMove) onUserCameraMove();
+        }
+        const ctrl = controlsRef.current;
+        const offset = camera.position.clone().sub(ctrl.target);
+
+        // Right stick: orbit horizontally & vertically
+        if (rx !== 0 || ry !== 0) {
+          const spherical = new THREE.Spherical().setFromVector3(offset);
+          spherical.theta -= rx * dt * 1.9;
+          spherical.phi = Math.max(0.25, Math.min(Math.PI / 2.05, spherical.phi + ry * dt * 1.4));
+          offset.setFromSpherical(spherical);
+        }
+
+        // L2 / R2 triggers: smooth zoom out / zoom in
+        if (l2 > 0.15 || r2 > 0.15) {
+          const dist = offset.length();
+          const newDist = Math.max(5, Math.min(46, dist + (l2 - r2) * dt * 14));
+          offset.setLength(newDist);
+        }
+
+        // Left stick: pan target across the mountain
+        if (lx !== 0 || ly !== 0) {
+          const panSpeed = dt * 8.5;
+          ctrl.target.x = Math.max(-10, Math.min(10, ctrl.target.x + lx * panSpeed));
+          ctrl.target.y = Math.max(0.5, Math.min(11, ctrl.target.y - ly * panSpeed));
+        }
+
+        camera.position.copy(ctrl.target).add(offset);
+        ctrl.update();
+        return;
+      }
+    }
+
     // During DICE_ROLLING and MOVING, always follow the active player smoothly!
     const forceFollow = roomState?.phase === 'DICE_ROLLING' || roomState?.phase === 'MOVING';
     if (!forceFollow && (userInteractingRef.current || cameraMode === 'free')) return;
 
-    const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
 
     if (!forceFollow && (cameraMode === 'overview' || !roomState || roomState.phase === 'LOBBY')) {
@@ -101,6 +150,8 @@ export default function MountainScene({ roomState, cameraMode = 'follow', onUser
   const controlsRef = useRef();
   const userInteractingRef = useRef(false);
   const pawnPositionsRef = useRef({});
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
 
   // Re-engage follow camera automatically whenever a roll or move begins!
   useEffect(() => {
@@ -171,7 +222,10 @@ export default function MountainScene({ roomState, cameraMode = 'follow', onUser
         />
         <directionalLight position={[-16, 14, -14]} intensity={0.48} color="#bae6fd" />
 
-        <MountainEnvironment />
+        <MountainEnvironment
+          onLoadProgress={setLoadProgress}
+          onLoaded={() => setMapLoaded(true)}
+        />
         <BoardTiles activeTileIndex={activeTileIndex} />
 
         {players.map((p) => (
@@ -210,8 +264,73 @@ export default function MountainScene({ roomState, cameraMode = 'follow', onUser
           cameraMode={cameraMode}
           userInteractingRef={userInteractingRef}
           pawnPositionsRef={pawnPositionsRef}
+          onUserCameraMove={onUserCameraMove}
         />
       </Canvas>
+
+      {/* Full-screen Logo Loading Overlay while the 3D mapa.glb loads */}
+      {!mapLoaded && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 60,
+            background: '#0f172a',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 22,
+            padding: 24,
+          }}
+        >
+          <img
+            src="/logo.png"
+            alt="Logo del juego"
+            style={{
+              width: 'min(420px, 78vw)',
+              maxHeight: '52vh',
+              objectFit: 'contain',
+              filter: 'drop-shadow(0 16px 36px rgba(0,0,0,0.55))',
+              animation: 'pulseGlow 2s infinite ease-in-out',
+            }}
+          />
+          <div style={{ width: 'min(360px, 76vw)' }}>
+            <div
+              style={{
+                width: '100%',
+                height: 14,
+                borderRadius: 999,
+                background: 'rgba(255,255,255,0.14)',
+                overflow: 'hidden',
+                border: '2px solid rgba(255,255,255,0.22)',
+              }}
+            >
+              <div
+                style={{
+                  width: `${Math.max(8, loadProgress)}%`,
+                  height: '100%',
+                  background: '#facc15',
+                  borderRadius: 999,
+                  transition: 'width 0.25s ease',
+                }}
+              />
+            </div>
+            <div
+              className="font-display"
+              style={{
+                textAlign: 'center',
+                color: '#fde047',
+                fontSize: 18,
+                marginTop: 10,
+                letterSpacing: '0.04em',
+              }}
+            >
+              Cargando isla 3D... {loadProgress}%
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

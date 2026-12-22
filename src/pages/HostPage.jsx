@@ -26,8 +26,92 @@ export default function HostPage({ onBackHome }) {
   const [reactions, setReactions] = useState([]);
   const [cameraMode, setCameraMode] = useState('follow'); // 'follow' | 'overview' | 'free'
   const [cooldownSec, setCooldownSec] = useState(0);
+  const [gamepadConnected, setGamepadConnected] = useState(false);
   const prevPhaseRef = useRef(null);
   const prevPlayersCountRef = useRef(0);
+
+  // PlayStation / Smart TV D-Pad + Keyboard Navigation for Host TV Screen
+  useEffect(() => {
+    const getFocusable = () =>
+      Array.from(document.querySelectorAll('button:not(:disabled)')).filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+
+    const moveFocus = (delta) => {
+      const list = getFocusable();
+      if (list.length === 0) return;
+      const idx = list.indexOf(document.activeElement);
+      const next = idx === -1 ? 0 : (idx + delta + list.length) % list.length;
+      list[next]?.focus();
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        moveFocus(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveFocus(-1);
+      } else if (e.key === 'm' || e.key === 'M') {
+        setCameraMode((prev) => (prev === 'overview' ? 'follow' : 'overview'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    const onGpConnect = () => setGamepadConnected(true);
+    const onGpDisconnect = () => setGamepadConnected(false);
+    window.addEventListener('gamepadconnected', onGpConnect);
+    window.addEventListener('gamepaddisconnected', onGpDisconnect);
+
+    let rafId = 0;
+    let lastActionAt = 0;
+    const pollGamepad = (now) => {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const gp = pads && Array.from(pads).find((p) => p && p.connected);
+      if (gp) {
+        if (!gamepadConnected) setGamepadConnected(true);
+        if (now - lastActionAt > 210) {
+          const dpadUp = gp.buttons[12]?.pressed;
+          const dpadDown = gp.buttons[13]?.pressed;
+          const dpadLeft = gp.buttons[14]?.pressed;
+          const dpadRight = gp.buttons[15]?.pressed;
+          const btnX = gp.buttons[0]?.pressed;
+          const btnTriangle = gp.buttons[3]?.pressed;
+          const btnL1 = gp.buttons[4]?.pressed;
+          const btnR1 = gp.buttons[5]?.pressed;
+
+          if (dpadRight || dpadDown) {
+            moveFocus(1);
+            lastActionAt = now;
+          } else if (dpadLeft || dpadUp) {
+            moveFocus(-1);
+            lastActionAt = now;
+          } else if (btnX) {
+            const activeEl = document.activeElement;
+            if (activeEl && activeEl.tagName === 'BUTTON' && !activeEl.disabled) {
+              activeEl.click();
+            } else {
+              moveFocus(1);
+            }
+            lastActionAt = now + 120;
+          } else if (btnTriangle || btnL1 || btnR1) {
+            setCameraMode((prev) => (prev === 'overview' ? 'follow' : 'overview'));
+            lastActionAt = now + 150;
+          }
+        }
+      }
+      rafId = requestAnimationFrame(pollGamepad);
+    };
+    rafId = requestAnimationFrame(pollGamepad);
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('gamepadconnected', onGpConnect);
+      window.removeEventListener('gamepaddisconnected', onGpDisconnect);
+      cancelAnimationFrame(rafId);
+    };
+  }, [gamepadConnected]);
 
   useEffect(() => {
     fetch('/api/network-info')
@@ -675,6 +759,48 @@ export default function HostPage({ onBackHome }) {
               </div>
             </div>
           )}
+
+          {/* Bottom-Left Minigame Color Legend + PS/TV Controls Hint */}
+          <div
+            className="glass-dark"
+            style={{
+              position: 'absolute',
+              bottom: 18,
+              left: 20,
+              zIndex: 22,
+              padding: '7px 12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              fontSize: 12,
+              fontWeight: 700,
+              pointerEvents: 'none',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#2563eb' }} />
+                ¿Qué haría?
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#e11d48' }} />
+                Spicy
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#10b981' }} />
+                Cultura
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#9333ea' }} />
+                Mayoría
+              </span>
+            </div>
+            {gamepadConnected && (
+              <div style={{ fontSize: 11, color: '#fde047', opacity: 0.95 }}>
+                Mando PS/TV: Cruceta = Botones · X = Pulsar · Sticks/L2/R2 = Mapa · Triángulo = Vista
+              </div>
+            )}
+          </div>
 
           {/* Bottom-Right Free-Cam & Map Overview Controls */}
           <div

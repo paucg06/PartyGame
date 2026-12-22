@@ -81,6 +81,13 @@ export const sfx = {
     playTone(554, 0.12, 'triangle', 0.14, 0.11);
     playTone(659, 0.2, 'triangle', 0.16, 0.22);
   },
+  countdownBeep(urgent = false) {
+    // Crisp "pip!" every second on mobile during minigame countdown
+    playTone(urgent ? 980 : 720, urgent ? 0.09 : 0.06, 'sine', urgent ? 0.18 : 0.11, 0);
+  },
+  timeUp() {
+    playTone(320, 0.28, 'sawtooth', 0.12, 0);
+  },
   victory() {
     const notes = [523, 659, 784, 1046, 784, 1046];
     notes.forEach((n, idx) => {

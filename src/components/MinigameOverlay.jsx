@@ -13,13 +13,10 @@ const OPTION_STYLES = [
 ];
 
 const TYPE_META = {
-  what_would: { title: '¿QUÉ HARÍA SI...?', icon: Sparkles },
-  most_likely: { title: '¿QUIÉN ES MÁS PROBABLE?', icon: Users },
-  would_you_rather: { title: '¿QUÉ PREFIERES?', icon: Scale },
-  hot_take: { title: 'CONFESIÓN RÁPIDA', icon: MessageCircleQuestion },
-  never_have_i: { title: 'YO NUNCA NUNCA...', icon: Flame },
-  unpopular_opinion: { title: 'DILEMA EXPRÉS', icon: Scale },
-  quick_quiz: { title: 'RETO RELÁMPAGO', icon: Sparkles },
+  what_would: { title: '¿QUÉ HARÍA SI...?', color: '#2563eb', icon: Sparkles },
+  spicy: { title: 'MODO SPICY +18', color: '#e11d48', icon: Flame },
+  trivia: { title: 'INFO GENERAL', color: '#10b981', icon: MessageCircleQuestion },
+  majority: { title: '¿QUÉ ELEGIRÍA LA MAYORÍA?', color: '#9333ea', icon: Users },
 };
 
 export default function MinigameOverlay({ roomState, onContinue }) {
@@ -55,12 +52,8 @@ export default function MinigameOverlay({ roomState, onContinue }) {
   const votedSet = new Set(mg.votedPlayerIds || []);
   const tMeta = TYPE_META[mg.type] || TYPE_META.what_would;
   const TypeIcon = tMeta.icon;
-  const isMajorityMode =
-    mg.type === 'most_likely' ||
-    mg.type === 'would_you_rather' ||
-    mg.type === 'never_have_i' ||
-    mg.type === 'unpopular_opinion';
-  const isQuizMode = mg.type === 'quick_quiz';
+  const isMajorityMode = mg.type === 'majority';
+  const isQuizMode = mg.type === 'trivia';
   const winIdx = results?.winningOption ?? results?.subjectChoice ?? 0;
 
   return (

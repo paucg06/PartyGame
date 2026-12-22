@@ -175,7 +175,7 @@ function createWiiPartyMaterial(sourceMap, preset = MAP_DEFAULTS.shader) {
   });
 }
 
-function MapaGLB() {
+function MapaGLB({ onLoadProgress, onLoaded }) {
   const [modelScene, setModelScene] = useState(null);
 
   useEffect(() => {
@@ -185,25 +185,40 @@ function MapaGLB() {
     draco.setDecoderPath('https://unpkg.com/three@0.174.0/examples/jsm/libs/draco/');
     loader.setDRACOLoader(draco);
 
-    loader.load('/models/mapa.glb', (gltf) => {
-      if (!mounted) return;
-      const root = gltf.scene;
+    loader.load(
+      '/models/mapa.glb',
+      (gltf) => {
+        if (!mounted) return;
+        const root = gltf.scene;
 
-      // Use original embedded GLB albedo texture with Wii Party shader!
-      root.traverse((obj) => {
-        if (obj.isMesh && obj.material) {
-          obj.material = createWiiPartyMaterial(obj.material.map || null);
+        // Use original embedded GLB albedo texture with Wii Party shader!
+        root.traverse((obj) => {
+          if (obj.isMesh && obj.material) {
+            obj.material = createWiiPartyMaterial(obj.material.map || null);
+          }
+        });
+
+        const box = new THREE.Box3().setFromObject(root);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const scale = 18 / (Math.max(size.x, size.y, size.z) || 1);
+        root.scale.setScalar(scale);
+        root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+        setModelScene(root);
+        if (onLoadProgress) onLoadProgress(100);
+        if (onLoaded) onLoaded();
+      },
+      (xhr) => {
+        if (!mounted || !onLoadProgress) return;
+        if (xhr.total > 0) {
+          const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+          onLoadProgress(pct);
         }
-      });
-
-      const box = new THREE.Box3().setFromObject(root);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      const scale = 18 / (Math.max(size.x, size.y, size.z) || 1);
-      root.scale.setScalar(scale);
-      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-      setModelScene(root);
-    });
+      },
+      () => {
+        if (mounted && onLoaded) onLoaded();
+      }
+    );
 
     return () => {
       mounted = false;
@@ -451,7 +466,7 @@ function ParticleEmitter({ fx, leafTexture, mistTexture }) {
   );
 }
 
-export default function MountainEnvironment() {
+export default function MountainEnvironment({ onLoadProgress, onLoaded }) {
   const leafTexture = useMemo(() => createFlatLeafTexture(), []);
   const mistTexture = useMemo(() => createMistTexture(), []);
 
@@ -459,7 +474,7 @@ export default function MountainEnvironment() {
     <group>
       <SkyDome />
       <SeaOfClouds cloudY={MAP_DEFAULTS.cloudY} />
-      <MapaGLB />
+      <MapaGLB onLoadProgress={onLoadProgress} onLoaded={onLoaded} />
       <WaterfallsLayer />
       {MAP_DEFAULTS.effects.map((fx, idx) => (
         <ParticleEmitter key={idx} fx={fx} leafTexture={leafTexture} mistTexture={mistTexture} />

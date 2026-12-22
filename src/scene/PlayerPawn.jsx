@@ -1,8 +1,41 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { BOARD_TILES } from '../../shared/boardData.js';
+
+function createNameplateTexture(label, color, isCurrentTurn) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.clearRect(0, 0, 512, 128);
+  const bg = isCurrentTurn ? '#facc15' : 'rgba(15, 23, 42, 0.90)';
+  const fg = isCurrentTurn ? '#0f172a' : '#ffffff';
+
+  ctx.font = 'bold 46px Fredoka, Nunito, sans-serif';
+  const textW = Math.min(440, Math.max(130, ctx.measureText(label).width + 58));
+  const rx = (512 - textW) / 2;
+
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.roundRect(rx, 24, textW, 80, 40);
+  ctx.fill();
+
+  ctx.strokeStyle = color || '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.stroke();
+
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 256, 66, 410);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 function createFallbackFaceTexture(name, color) {
   const canvas = document.createElement('canvas');
@@ -310,6 +343,16 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
           ? '🟣'
           : '';
 
+  const nameLabel = `${diceBadge ? `${diceBadge} ` : ''}${player.name}`;
+  const nameplateTexture = useMemo(
+    () => createNameplateTexture(nameLabel, player.color, isCurrentTurn),
+    [nameLabel, player.color, isCurrentTurn]
+  );
+
+  useEffect(() => {
+    return () => nameplateTexture?.dispose?.();
+  }, [nameplateTexture]);
+
   return (
     <group ref={groupRef} scale={0.54}>
       <group ref={bodyRef}>
@@ -383,27 +426,10 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
         {showJoyStars && <JoySparkles />}
         {showAnimeFire && <AnimeFireAura />}
 
-        {/* Floating Nameplate */}
-        <Html position={[0, 1.56, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
-          <div
-            style={{
-              background: isCurrentTurn ? '#facc15' : 'rgba(15, 23, 42, 0.86)',
-              color: isCurrentTurn ? '#0f172a' : '#ffffff',
-              border: `2px solid ${player.color}`,
-              borderRadius: '999px',
-              padding: '2px 9px',
-              fontFamily: 'Fredoka, sans-serif',
-              fontWeight: 700,
-              fontSize: '12px',
-              whiteSpace: 'nowrap',
-              boxShadow: '0 4px 10px rgba(0,0,0,0.28)',
-              pointerEvents: 'none',
-            }}
-          >
-            {diceBadge ? `${diceBadge} ` : ''}
-            {player.name}
-          </div>
-        </Html>
+        {/* 3D Sprite Nameplate (depth-tested so the 3D Dice ALWAYS renders in front of it!) */}
+        <sprite position={[0, 1.62, 0]} scale={[1.75, 0.44, 1]}>
+          <spriteMaterial map={nameplateTexture} transparent depthTest depthWrite={false} />
+        </sprite>
       </group>
     </group>
   );
