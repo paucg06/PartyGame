@@ -7,7 +7,10 @@ export function getSocket() {
     socketInstance = io({
       transports: ['websocket', 'polling'],
       reconnection: true,
-      reconnectionAttempts: 20,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 600,
+      reconnectionDelayMax: 3000,
+      timeout: 20000,
     });
   }
   return socketInstance;

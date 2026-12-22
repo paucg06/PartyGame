@@ -232,23 +232,153 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
   const [showShop, setShowShop] = useState(false);
   const [selectedShopItem, setSelectedShopItem] = useState(null);
   const [shopNotice, setShopNotice] = useState('');
+  const [isDisconnected, setIsDisconnected] = useState(false);
   const fileInputRef = useRef(null);
+  const activeSessionRef = useRef(null);
 
+  // Sync activeSessionRef whenever player & roomState are active
+  useEffect(() => {
+    if (player && roomState?.code) {
+      const sess = {
+        code: roomState.code,
+        playerId: player.id,
+        name: player.name,
+        color: player.color,
+      };
+      activeSessionRef.current = sess;
+      try {
+        localStorage.setItem('cumbre_player_session', JSON.stringify(sess));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [player, roomState?.code]);
+
+  // Bulletproof Socket Reconnect, Auto-Rejoin on Reload/App-Switch, Keepalive & Wake Lock!
   useEffect(() => {
     const socket = getSocket();
-    const onRoomState = (next) => setRoomState(next);
+
+    const rejoinSession = (sess) => {
+      if (!sess?.code || !sess?.playerId) return;
+      socket.emit(
+        'player:join',
+        {
+          code: sess.code,
+          playerId: sess.playerId,
+          name: sess.name,
+          color: sess.color,
+        },
+        (res) => {
+          if (res?.ok) {
+            setIsDisconnected(false);
+            setPlayer(res.player);
+            setRoomState(res.state);
+            setCode(res.state.code);
+          } else if (res?.error && !activeSessionRef.current) {
+            try {
+              localStorage.removeItem('cumbre_player_session');
+            } catch {
+              // ignore
+            }
+          }
+        }
+      );
+    };
+
+    // 1. Auto-rejoin immediately if the player closed/reloaded the tab and came back!
+    try {
+      const raw = localStorage.getItem('cumbre_player_session');
+      if (raw) {
+        const saved = JSON.parse(raw);
+        const initClean = initialCode.trim().toUpperCase();
+        if (saved?.code && saved?.playerId && (!initClean || initClean === saved.code)) {
+          rejoinSession(saved);
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const onRoomState = (next) => {
+      setIsDisconnected(false);
+      setRoomState(next);
+    };
     const onTakenColors = ({ code: roomCode, takenColors: list }) => {
       if (roomCode === code.trim().toUpperCase()) {
         setTakenColors(list || []);
       }
     };
+    const onConnect = () => {
+      setIsDisconnected(false);
+      if (activeSessionRef.current) {
+        rejoinSession(activeSessionRef.current);
+      }
+    };
+    const onDisconnect = () => {
+      setIsDisconnected(true);
+    };
+
+    const wakeAndResync = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      if (!socket.connected) {
+        socket.connect();
+      } else if (activeSessionRef.current) {
+        rejoinSession(activeSessionRef.current);
+      }
+    };
+
     socket.on('room:state', onRoomState);
     socket.on('room:taken-colors', onTakenColors);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    document.addEventListener('visibilitychange', wakeAndResync);
+    window.addEventListener('focus', wakeAndResync);
+    window.addEventListener('pageshow', wakeAndResync);
+    window.addEventListener('online', wakeAndResync);
+
+    // 2. Keepalive heartbeat every 20s so Render proxy / routers never drop idle players!
+    const keepaliveId = setInterval(() => {
+      if (socket.connected) {
+        socket.emit('client:heartbeat');
+      } else if (activeSessionRef.current) {
+        socket.connect();
+      }
+      if (activeSessionRef.current) {
+        fetch('/api/ping').catch(() => {});
+      }
+    }, 20000);
+
+    // 3. Keep mobile screen awake while playing (Wake Lock API)
+    let wakeLock = null;
+    const requestWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // ignore if unsupported
+      }
+    };
+    requestWakeLock();
+    const onVisWake = () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    };
+    document.addEventListener('visibilitychange', onVisWake);
+
     return () => {
       socket.off('room:state', onRoomState);
       socket.off('room:taken-colors', onTakenColors);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      document.removeEventListener('visibilitychange', wakeAndResync);
+      document.removeEventListener('visibilitychange', onVisWake);
+      window.removeEventListener('focus', wakeAndResync);
+      window.removeEventListener('pageshow', wakeAndResync);
+      window.removeEventListener('online', wakeAndResync);
+      clearInterval(keepaliveId);
+      wakeLock?.release?.().catch(() => {});
     };
-  }, [code]);
+  }, [code, initialCode]);
 
   // Peek room taken colors as soon as a 4-char code is entered (or via QR!)
   useEffect(() => {
@@ -302,7 +432,10 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
 
     setJoining(true);
     const socket = getSocket();
-    const savedId = sessionStorage.getItem(`cumbre_pid_${cleanCode}`) || undefined;
+    const savedId =
+      localStorage.getItem(`cumbre_pid_${cleanCode}`) ||
+      sessionStorage.getItem(`cumbre_pid_${cleanCode}`) ||
+      undefined;
 
     socket.emit(
       'player:join',
@@ -320,6 +453,7 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
           return;
         }
         if (res?.ok) {
+          localStorage.setItem(`cumbre_pid_${cleanCode}`, res.player.id);
           sessionStorage.setItem(`cumbre_pid_${cleanCode}`, res.player.id);
           setPlayer(res.player);
           setRoomState(res.state);
@@ -688,6 +822,24 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
         overflowY: 'auto',
       }}
     >
+      {/* Reconnecting Banner if phone briefly lost signal */}
+      {isDisconnected && (
+        <div
+          className="font-display"
+          style={{
+            background: '#f59e0b',
+            color: '#0f172a',
+            textAlign: 'center',
+            padding: '7px 12px',
+            borderRadius: 12,
+            fontSize: 13,
+            fontWeight: 700,
+          }}
+        >
+          Reconectando con la partida...
+        </div>
+      )}
+
       {/* Top Player Identity Bar + Mobile-Only Tienda Button */}
       <div
         className="glass-dark"
@@ -1065,7 +1217,7 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
               </div>
             </div>
 
-            {myVote !== null ? (
+            {myVote !== null || (me && mg.votedPlayerIds?.includes(me.id)) ? (
               <div
                 className="animate-pop"
                 style={{

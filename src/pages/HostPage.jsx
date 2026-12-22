@@ -27,8 +27,10 @@ export default function HostPage({ onBackHome }) {
   const [cameraMode, setCameraMode] = useState('follow'); // 'follow' | 'overview' | 'free'
   const [cooldownSec, setCooldownSec] = useState(0);
   const [gamepadConnected, setGamepadConnected] = useState(false);
+  const [hostDisconnected, setHostDisconnected] = useState(false);
   const prevPhaseRef = useRef(null);
   const prevPlayersCountRef = useRef(0);
+  const roomCodeRef = useRef(null);
 
   // PlayStation / Smart TV D-Pad + Keyboard Navigation for Host TV Screen
   useEffect(() => {
@@ -123,8 +125,45 @@ export default function HostPage({ onBackHome }) {
 
     const socket = getSocket();
 
-    const onRoomState = (nextState) => {
+    const saveRoom = (nextState) => {
       setRoomState(nextState);
+      if (nextState?.code) {
+        roomCodeRef.current = nextState.code;
+        try {
+          sessionStorage.setItem('cumbre_host_code', nextState.code);
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const createFreshRoom = () => {
+      socket.emit('host:create-room', null, (res) => {
+        if (res?.ok) {
+          setHostDisconnected(false);
+          saveRoom(res.state);
+        }
+      });
+    };
+
+    const reconnectOrCreate = (codeToTry) => {
+      if (!codeToTry) {
+        createFreshRoom();
+        return;
+      }
+      socket.emit('host:reconnect-room', { code: codeToTry }, (res) => {
+        if (res?.ok) {
+          setHostDisconnected(false);
+          saveRoom(res.state);
+        } else {
+          createFreshRoom();
+        }
+      });
+    };
+
+    const onRoomState = (nextState) => {
+      setHostDisconnected(false);
+      saveRoom(nextState);
     };
 
     const onReaction = (r) => {
@@ -134,18 +173,80 @@ export default function HostPage({ onBackHome }) {
       }, 2500);
     };
 
+    const onConnect = () => {
+      setHostDisconnected(false);
+      if (roomCodeRef.current) {
+        socket.emit('host:reconnect-room', { code: roomCodeRef.current }, (res) => {
+          if (res?.ok) saveRoom(res.state);
+        });
+      }
+    };
+
+    const onDisconnect = () => {
+      setHostDisconnected(true);
+    };
+
+    const wakeHost = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      if (!socket.connected) {
+        socket.connect();
+      } else if (roomCodeRef.current) {
+        socket.emit('host:reconnect-room', { code: roomCodeRef.current }, (res) => {
+          if (res?.ok) saveRoom(res.state);
+        });
+      }
+    };
+
     socket.on('room:state', onRoomState);
     socket.on('room:reaction', onReaction);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    document.addEventListener('visibilitychange', wakeHost);
+    window.addEventListener('focus', wakeHost);
+    window.addEventListener('online', wakeHost);
 
-    socket.emit('host:create-room', null, (res) => {
-      if (res?.ok) {
-        setRoomState(res.state);
+    // Try recovering an existing room on TV reload; otherwise create a new room!
+    let savedHostCode = null;
+    try {
+      savedHostCode = sessionStorage.getItem('cumbre_host_code');
+    } catch {
+      // ignore
+    }
+    reconnectOrCreate(savedHostCode);
+
+    // Keepalive every 20s so Render proxy / TV browser never drops idle connections!
+    const keepaliveId = setInterval(() => {
+      if (socket.connected) {
+        socket.emit('client:heartbeat');
+      } else {
+        socket.connect();
       }
-    });
+      fetch('/api/ping').catch(() => {});
+    }, 20000);
+
+    // Keep TV screen awake
+    let wakeLock = null;
+    const reqWake = async () => {
+      try {
+        if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // ignore
+      }
+    };
+    reqWake();
 
     return () => {
       socket.off('room:state', onRoomState);
       socket.off('room:reaction', onReaction);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      document.removeEventListener('visibilitychange', wakeHost);
+      window.removeEventListener('focus', wakeHost);
+      window.removeEventListener('online', wakeHost);
+      clearInterval(keepaliveId);
+      wakeLock?.release?.().catch(() => {});
     };
   }, []);
 
@@ -248,8 +349,38 @@ export default function HostPage({ onBackHome }) {
     socket.emit('host:skip-cooldown', { code: roomState.code });
   };
 
+  const handleExitHome = () => {
+    try {
+      sessionStorage.removeItem('cumbre_host_code');
+    } catch {
+      // ignore
+    }
+    onBackHome();
+  };
+
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
+      {hostDisconnected && (
+        <div
+          className="font-display"
+          style={{
+            position: 'absolute',
+            top: 14,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 80,
+            background: '#f59e0b',
+            color: '#0f172a',
+            padding: '8px 20px',
+            borderRadius: 999,
+            fontSize: 15,
+            fontWeight: 700,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+          }}
+        >
+          Reconectando servidor...
+        </div>
+      )}
       {/* Fullscreen 3D Mountain Board */}
       <div style={{ position: 'absolute', inset: 0 }}>
         <MountainScene
@@ -324,7 +455,7 @@ export default function HostPage({ onBackHome }) {
               <button
                 className="party-btn btn-dark"
                 style={{ padding: '7px 12px', fontSize: 13 }}
-                onClick={onBackHome}
+                onClick={handleExitHome}
               >
                 <Home size={15} /> Inicio
               </button>

@@ -22,6 +22,8 @@ const io = new Server(server, {
     methods: ['GET', 'POST'],
   },
   maxHttpBufferSize: 5e6, // 5MB for selfie base64 avatars
+  pingInterval: 15000, // Keep Render proxy & router NAT alive even when idle
+  pingTimeout: 60000, // Tolerate mobile app-switching & screen lock without dropping session
 });
 
 const gameManager = new GameManager(io);
@@ -45,6 +47,10 @@ function getLanIp() {
 
   return preferred ? preferred.address : 'localhost';
 }
+
+app.get('/api/ping', (req, res) => {
+  res.json({ ok: true, ts: Date.now() });
+});
 
 app.get('/api/network-info', (req, res) => {
   res.json({
@@ -85,6 +91,10 @@ if (process.env.NODE_ENV === 'production' || fs.existsSync(path.join(distPath, '
 }
 
 io.on('connection', (socket) => {
+  socket.on('client:heartbeat', (_, cb) => {
+    if (cb) cb({ ok: true });
+  });
+
   socket.on('host:create-room', (_, cb) => {
     const room = gameManager.createRoom(socket.id);
     socket.join(room.code);
