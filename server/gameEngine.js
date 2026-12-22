@@ -287,8 +287,12 @@ export class GameManager {
     const target = room.players.find((p) => p.id === targetPlayerId && p.id !== buyer.id);
     if (!target) return { error: 'Elige a otro jugador objetivo.' };
 
-    buyer.points -= item.cost;
     target.pendingEffects = target.pendingEffects || [];
+    if (target.pendingEffects.length >= 1) {
+      return { error: `${target.name} ya tiene un sabotaje pendiente este turno.` };
+    }
+
+    buyer.points -= item.cost;
     target.pendingEffects.push({
       id: item.id,
       name: item.name,
@@ -404,7 +408,7 @@ export class GameManager {
         GATE_INDICES.includes(active.tileIndex) &&
         !(active.unlockedGates || []).includes(active.tileIndex) &&
         (BOARD_TILES[active.tileIndex]?.value || 0) > 6;
-      if (isAtHighGate && active.specialDice !== 'double' && (active.points || 0) >= 180) {
+      if (isAtHighGate && active.specialDice !== 'double' && (active.points || 0) >= 130) {
         this.buyItem(room.code, active.id, 'buy_double_dice');
       }
       this.schedule(room, () => {
@@ -471,7 +475,7 @@ export class GameManager {
         } else {
           active.mood = 'sad';
           if (req > 6) {
-            active.points = (active.points || 0) + 60;
+            active.points = (active.points || 0) + 40;
           }
           room.phase = 'TILE_EVENT';
           room.tileEvent = {
@@ -479,7 +483,7 @@ export class GameManager {
             title: req > 6 ? `¡MURO CERRADO (${req}+)!` : `¡PUENTE CERRADO!`,
             subtitle:
               req > 6
-                ? `${active.name} sacó ${total} (necesita ${req}+ con Doble Dado 2x de la Tienda · +60 pts)`
+                ? `${active.name} sacó ${total} (necesita ${req}+ con Doble Dado 2x de la Tienda · +40 pts)`
                 : `${active.name} sacó ${total} (necesita ${req}+ para cruzar)`,
             playerId: active.id,
             delta: 0,
@@ -697,7 +701,11 @@ export class GameManager {
     }
 
     if (tile.type === 'minigame') {
-      room.returnToTurnReadyAfterMinigame = fromSabotage;
+      if (fromSabotage) {
+        // Avoid infinite sabotage -> minigame point-printing loops; traps/boosts/chaos still trigger!
+        finishAction();
+        return;
+      }
       this.startMinigame(room, player, tile.minigameType || null);
       return;
     }
@@ -774,13 +782,13 @@ export class GameManager {
       return;
     }
 
-    player.points = (player.points || 0) + 150;
+    player.points = (player.points || 0) + 60;
     player.mood = 'dance';
     room.phase = 'TILE_EVENT';
     room.tileEvent = {
       type: 'chaos',
-      title: '¡LLUVIA DE PUNTOS +150!',
-      subtitle: `${player.name} gana +150 pts para gastar en la Tienda de Puteo`,
+      title: '¡LLUVIA DE PUNTOS +60!',
+      subtitle: `${player.name} gana +60 pts para gastar en la Tienda de Puteo`,
       playerId: player.id,
       delta: 0,
     };
@@ -789,10 +797,10 @@ export class GameManager {
   }
 
   calcSpeedPoints(voteTime, startedAt, durationMs) {
-    if (!voteTime || !startedAt || !durationMs) return 100;
+    if (!voteTime || !startedAt || !durationMs) return 40;
     const elapsed = Math.max(0, voteTime - startedAt);
     const ratioLeft = Math.max(0, Math.min(1, 1 - elapsed / durationMs));
-    return Math.round(100 + ratioLeft * 80); // 100 to 180 pts (faster = more!)
+    return Math.round(40 + ratioLeft * 25); // 40 to 65 pts (protagonist x1.5 = 60 to 98 pts!)
   }
 
   startMinigame(room, subjectPlayer, preferredType = null) {

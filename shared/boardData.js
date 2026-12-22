@@ -35,7 +35,7 @@ export const SHOP_ITEMS = [
   {
     id: 'push_back_2',
     name: 'Empujón -2',
-    cost: 100,
+    cost: 140,
     target: 'other',
     delta: -2,
     desc: 'Hace retroceder 2 casillas al rival antes de su tiro.',
@@ -43,14 +43,14 @@ export const SHOP_ITEMS = [
   {
     id: 'curse_dice',
     name: 'Dado Maldito (1-3)',
-    cost: 150,
+    cost: 160,
     target: 'other',
     desc: 'El rival solo podrá sacar 1, 2 o 3 en su próximo turno.',
   },
   {
     id: 'push_back_4',
     name: 'Patada -4',
-    cost: 200,
+    cost: 260,
     target: 'other',
     delta: -4,
     desc: 'Echa 4 casillas atrás al rival antes de que tire.',
@@ -58,14 +58,14 @@ export const SHOP_ITEMS = [
   {
     id: 'buy_gold_dice',
     name: 'Dado Dorado (4-6)',
-    cost: 180,
+    cost: 110,
     target: 'self',
     desc: 'Te garantiza sacar 4, 5 o 6 en tu próximo turno.',
   },
   {
     id: 'buy_double_dice',
     name: 'Doble Dado (2x)',
-    cost: 180,
+    cost: 130,
     target: 'self',
     desc: 'Tiras 2 dados a la vez (hasta 12) — clave para cruzar el Muro 10+.',
   },
