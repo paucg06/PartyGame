@@ -6,6 +6,7 @@ import MountainEnvironment from './MountainEnvironment.jsx';
 import BoardTiles from './BoardTiles.jsx';
 import PlayerPawn from './PlayerPawn.jsx';
 import Dice3D from './Dice3D.jsx';
+import PartyLinesBackdrop from '../components/PartyLinesBackdrop.jsx';
 import { BOARD_TILES } from '../../shared/boardData.js';
 
 function CameraDirector({ roomState, controlsRef, cameraMode, userInteractingRef, pawnPositionsRef, onUserCameraMove }) {
@@ -237,6 +238,7 @@ export default function MountainScene({ roomState, cameraMode = 'follow', onUser
             isCurrentTurn={roomState?.phase !== 'LOBBY' && activePlayer?.id === p.id}
             isWinner={roomState?.winnerId === p.id}
             pawnPositionsRef={pawnPositionsRef}
+            hideNameplate={roomState?.phase === 'DICE_ROLLING'}
           />
         ))}
 
@@ -268,68 +270,67 @@ export default function MountainScene({ roomState, cameraMode = 'follow', onUser
         />
       </Canvas>
 
-      {/* Full-screen Logo Loading Overlay while the 3D mapa.glb loads */}
+      {/* Warm Ochre Kahoot-Lines + Logo Loading Overlay while the 3D mapa.glb loads */}
       {!mapLoaded && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 60,
-            background: '#0f172a',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 22,
-            padding: 24,
-          }}
-        >
-          <img
-            src="/logo.png"
-            alt="Logo del juego"
+        <PartyLinesBackdrop style={{ zIndex: 60 }}>
+          <div
             style={{
-              width: 'min(420px, 78vw)',
-              maxHeight: '52vh',
-              objectFit: 'contain',
-              filter: 'drop-shadow(0 16px 36px rgba(0,0,0,0.55))',
-              animation: 'pulseGlow 2s infinite ease-in-out',
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 22,
+              padding: 24,
             }}
-          />
-          <div style={{ width: 'min(360px, 76vw)' }}>
-            <div
+          >
+            <img
+              src="/logo.png"
+              alt="Logo del juego"
               style={{
-                width: '100%',
-                height: 14,
-                borderRadius: 999,
-                background: 'rgba(255,255,255,0.14)',
-                overflow: 'hidden',
-                border: '2px solid rgba(255,255,255,0.22)',
+                width: 'min(400px, 78vw)',
+                maxHeight: '48vh',
+                objectFit: 'contain',
+                filter: 'drop-shadow(0 14px 30px rgba(15, 23, 42, 0.4))',
               }}
-            >
+            />
+            <div style={{ width: 'min(340px, 76vw)' }}>
               <div
                 style={{
-                  width: `${Math.max(8, loadProgress)}%`,
-                  height: '100%',
-                  background: '#facc15',
+                  width: '100%',
+                  height: 14,
                   borderRadius: 999,
-                  transition: 'width 0.25s ease',
+                  background: 'rgba(15, 23, 42, 0.35)',
+                  overflow: 'hidden',
+                  border: '2px solid rgba(255,255,255,0.65)',
                 }}
-              />
-            </div>
-            <div
-              className="font-display"
-              style={{
-                textAlign: 'center',
-                color: '#fde047',
-                fontSize: 18,
-                marginTop: 10,
-                letterSpacing: '0.04em',
-              }}
-            >
-              Cargando isla 3D... {loadProgress}%
+              >
+                <div
+                  style={{
+                    width: `${Math.max(8, loadProgress)}%`,
+                    height: '100%',
+                    background: '#fde047',
+                    borderRadius: 999,
+                    transition: 'width 0.25s ease',
+                  }}
+                />
+              </div>
+              <div
+                className="font-display"
+                style={{
+                  textAlign: 'center',
+                  color: '#ffffff',
+                  fontSize: 18,
+                  marginTop: 10,
+                  textShadow: '0 2px 6px rgba(15,23,42,0.55)',
+                }}
+              >
+                Cargando isla 3D... {loadProgress}%
+              </div>
             </div>
           </div>
-        </div>
+        </PartyLinesBackdrop>
       )}
     </div>
   );

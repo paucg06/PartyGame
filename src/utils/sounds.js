@@ -118,35 +118,44 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   window.speechSynthesis.addEventListener?.('voiceschanged', resolveSpanishVoice);
 }
 
+let currentTtsAudio = null;
+
 export function speakSpanish(text, enabled = true) {
-  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (!enabled || typeof window === 'undefined' || !text) return;
+  stopSpeaking();
+
+  // 1. Primary: Real Castilian Spanish (es-ES) MP3 via our backend /api/tts proxy!
   try {
-    window.speechSynthesis.cancel();
-    const doSpeak = () => {
-      const voice = cachedSpanishVoice || resolveSpanishVoice();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'es-ES';
-      utter.rate = 1.03;
-      utter.pitch = 1.04;
-      if (voice) {
+    const audio = new Audio(`/api/tts?text=${encodeURIComponent(text.slice(0, 200))}`);
+    audio.playbackRate = 1.06;
+    currentTtsAudio = audio;
+    audio.play().catch(() => {
+      // 2. Fallback ONLY if a real Spanish voice exists locally (NEVER speak with English voice!)
+      if ('speechSynthesis' in window) {
+        const voice = cachedSpanishVoice || resolveSpanishVoice();
+        if (!voice) return;
+        const utter = new SpeechSynthesisUtterance(text);
         utter.voice = voice;
         utter.lang = voice.lang || 'es-ES';
+        utter.rate = 1.04;
+        window.speechSynthesis.speak(utter);
       }
-      window.speechSynthesis.speak(utter);
-    };
-
-    // If voices haven't loaded yet, wait briefly so it NEVER defaults to English!
-    if ((window.speechSynthesis.getVoices() || []).length === 0) {
-      setTimeout(doSpeak, 180);
-    } else {
-      doSpeak();
-    }
+    });
   } catch {
-    // Ignore speech synthesis errors
+    // Ignore audio errors
   }
 }
 
 export function stopSpeaking() {
+  if (currentTtsAudio) {
+    try {
+      currentTtsAudio.pause();
+      currentTtsAudio.src = '';
+    } catch {
+      // ignore
+    }
+    currentTtsAudio = null;
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }

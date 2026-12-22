@@ -307,22 +307,14 @@ export class GameManager {
     return { ok: true };
   }
 
-  beginTurn(room, withCooldown = true) {
+  beginTurn(room) {
     this.clearTimers(room);
     this.resetMoods(room);
     room.diceRoll = null;
     room.moveTrace = null;
     room.tileEvent = null;
     room.minigame = null;
-
-    if (withCooldown) {
-      room.phase = 'TURN_COOLDOWN';
-      room.cooldownEndsAt = Date.now() + COOLDOWN_MS;
-      this.broadcast(room);
-      this.schedule(room, () => this.activateTurnReady(room), COOLDOWN_MS);
-    } else {
-      this.activateTurnReady(room);
-    }
+    this.activateTurnReady(room);
   }
 
   skipCooldown(code) {
@@ -752,7 +744,7 @@ export class GameManager {
     room.turnsSinceMinigame = 0;
 
     const options = mgDef.options;
-    const durationMs = 20000;
+    const durationMs = 25000;
     const now = Date.now();
     room.phase = 'MINIGAME_VOTE';
     room.tileEvent = null;
@@ -930,7 +922,7 @@ export class GameManager {
     room.phase = 'MINIGAME_REVEAL';
     this.broadcast(room);
 
-    this.schedule(room, () => this.nextTurn(room), 6000);
+    this.schedule(room, () => this.nextTurn(room), 8000);
   }
 
   continueFromReveal(code) {

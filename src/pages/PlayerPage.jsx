@@ -1003,24 +1003,36 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
               <div
                 className="font-display"
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 5,
-                  opacity: 0.95,
+                  gap: 6,
+                  background: 'rgba(15, 23, 42, 0.35)',
+                  padding: '4px 12px',
+                  borderRadius: 999,
+                  marginBottom: 4,
                 }}
               >
                 {mg.type === 'spicy' ? <Flame size={15} /> : <Sparkles size={15} />}
                 {isTriviaMode
-                  ? '¡ACIERTO RÁPIDO = MÁS PUNTOS!'
+                  ? 'CULTURA GENERAL · TODOS VOTAN'
                   : isMajorityMode
-                    ? '¡VOTA CON LA MAYORÍA!'
+                    ? 'VOTO DE MAYORÍA · ELIGE CON EL GRUPO'
                     : isSubject
-                      ? '¡ELIGE LO QUE HARÍAS TÚ!'
-                      : `¿QUÉ ELEGIRÁ ${subjectPlayer?.name?.toUpperCase()}?`}
+                      ? `PROTAGONISTA: ¡ELIGE LO QUE HARÍAS TÚ!`
+                      : `ADIVINA SOBRE ${subjectPlayer?.name?.toUpperCase()}`}
               </div>
-              <div style={{ fontSize: 16, fontWeight: 800, marginTop: 6, lineHeight: 1.3 }}>
+              <div style={{ fontSize: 16, fontWeight: 800, marginTop: 4, lineHeight: 1.3 }}>
                 {mg.prompt}
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.9, marginTop: 4 }}>
+                {isTriviaMode
+                  ? 'Acierta lo más rápido posible para ganar más puntos'
+                  : isMajorityMode
+                    ? 'Si coincides con la opción más votada del grupo, ganas puntos'
+                    : isSubject
+                      ? 'Ganas x1.5 si aciertan algunos (ni todos ni ninguno)'
+                      : `Adivina rápido qué va a votar ${subjectPlayer?.name}`}
               </div>
             </div>
 

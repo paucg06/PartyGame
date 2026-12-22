@@ -53,6 +53,28 @@ app.get('/api/network-info', (req, res) => {
   });
 });
 
+// Real Spanish (es-ES) TTS Audio Proxy — guarantees authentic Spanish voice on every browser/OS/PS!
+app.get('/api/tts', async (req, res) => {
+  const raw = String(req.query.text || '').trim().slice(0, 200);
+  if (!raw) return res.status(400).end();
+  try {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=es-ES&client=tw-ob&q=${encodeURIComponent(raw)}`;
+    const upstream = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        Referer: 'https://translate.google.com/',
+      },
+    });
+    if (!upstream.ok) return res.status(502).end();
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(buf);
+  } catch {
+    res.status(500).end();
+  }
+});
+
 // Serve built frontend automatically whenever dist/ exists (Render / production)
 const distPath = path.join(__dirname, '..', 'dist');
 if (process.env.NODE_ENV === 'production' || fs.existsSync(path.join(distPath, 'index.html'))) {

@@ -367,13 +367,13 @@ export default function HostPage({ onBackHome }) {
             <div
               style={{
                 background: '#ffffff',
-                padding: 14,
-                borderRadius: 20,
+                padding: 16,
+                borderRadius: 22,
                 boxShadow: '0 8px 24px rgba(15,23,42,0.12)',
                 border: '3px solid #f1f5f9',
               }}
             >
-              <QRCodeSVG value={joinUrl} size={188} level="M" />
+              <QRCodeSVG value={joinUrl} size={220} level="M" />
             </div>
 
             <div
@@ -390,69 +390,6 @@ export default function HostPage({ onBackHome }) {
               }}
             >
               {joinUrl}
-            </div>
-
-            {/* Mode Selector */}
-            <div style={{ width: '100%' }}>
-              <p style={{ fontSize: 12, fontWeight: 800, color: '#64748b', marginBottom: 6 }}>
-                ESTILO DE MINIJUEGOS:
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {[
-                  { id: 'normal', label: 'Normal', icon: Sparkles, activeBg: '#0ea5e9' },
-                  { id: 'mix', label: 'Mix', icon: Dices, activeBg: '#f59e0b' },
-                  { id: 'spicy', label: 'Spicy', icon: Flame, activeBg: '#e11d48' },
-                ].map((m) => {
-                  const Icon = m.icon;
-                  const active = roomState.mode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      className="party-btn"
-                      onClick={() => handleMode(m.id)}
-                      style={{
-                        padding: '9px 6px',
-                        fontSize: 13,
-                        background: active ? m.activeBg : '#e2e8f0',
-                        color: active ? '#fff' : '#334155',
-                        boxShadow: active ? '0 4px 0 rgba(0,0,0,0.2)' : 'none',
-                      }}
-                    >
-                      <Icon size={15} /> {m.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            {/* Dice Mode Selector */}
-            <div style={{ width: '100%' }}>
-              <p style={{ fontSize: 12, fontWeight: 800, color: '#64748b', marginBottom: 6 }}>
-                DADOS EN LA PARTIDA:
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                {[
-                  { id: 'classic', label: '1 Dado (+2x)' },
-                  { id: 'double', label: '2 Dados Siempre' },
-                ].map((d) => {
-                  const active = (roomState.diceMode || 'classic') === d.id;
-                  return (
-                    <button
-                      key={d.id}
-                      className="party-btn"
-                      onClick={() => handleDiceMode(d.id)}
-                      style={{
-                        padding: '8px 6px',
-                        fontSize: 13,
-                        background: active ? '#f97316' : '#e2e8f0',
-                        color: active ? '#fff' : '#334155',
-                        boxShadow: active ? '0 4px 0 rgba(0,0,0,0.2)' : 'none',
-                      }}
-                    >
-                      🎲 {d.label}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
 

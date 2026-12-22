@@ -110,6 +110,40 @@ function CryingTears() {
   );
 }
 
+// Expressive single laughing teardrop on each side (like the 😂 emoji!)
+function LaughingTears() {
+  const leftRef = useRef();
+  const rightRef = useRef();
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const pop = 0.88 + Math.abs(Math.sin(t * 9)) * 0.32;
+    const slide = Math.sin(t * 7) * 0.04;
+    if (leftRef.current) {
+      leftRef.current.position.set(-0.34 - slide, 0.88 - slide * 0.5, 0.14);
+      leftRef.current.rotation.z = -0.65;
+      leftRef.current.scale.set(0.8 * pop, 1.35 * pop, 0.8 * pop);
+    }
+    if (rightRef.current) {
+      rightRef.current.position.set(0.34 + slide, 0.88 - slide * 0.5, 0.14);
+      rightRef.current.rotation.z = 0.65;
+      rightRef.current.scale.set(0.8 * pop, 1.35 * pop, 0.8 * pop);
+    }
+  });
+
+  return (
+    <group>
+      <mesh ref={leftRef}>
+        <sphereGeometry args={[0.075, 10, 10]} />
+        <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.75} roughness={0.1} />
+      </mesh>
+      <mesh ref={rightRef}>
+        <sphereGeometry args={[0.075, 10, 10]} />
+        <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.75} roughness={0.1} />
+      </mesh>
+    </group>
+  );
+}
+
 // Anime Fiery Aura & Rising Flames around the pawn's face when player taps 🔥!
 function AnimeFireAura() {
   const groupRef = useRef();
@@ -164,7 +198,7 @@ function JoySparkles() {
   );
 }
 
-export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isCurrentTurn, isWinner, pawnPositionsRef }) {
+export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isCurrentTurn, isWinner, pawnPositionsRef, hideNameplate = false }) {
   const groupRef = useRef();
   const bodyRef = useRef();
   const leftArmRef = useRef();
@@ -245,7 +279,9 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
 
     const expr = player.expression?.type || null;
     const isHopping = a.progress < 1;
-    const isDancing = !isHopping && (isWinner || player.mood === 'dance' || expr === 'clap' || expr === 'laugh');
+    const isLaughing = !isHopping && expr === 'laugh';
+    const isClapping = !isHopping && expr === 'clap';
+    const isDancing = !isHopping && (isWinner || player.mood === 'dance');
     const isSad = !isHopping && (player.mood === 'sad' || expr === 'cry');
     const isFiery = !isHopping && expr === 'fire';
 
@@ -261,11 +297,12 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
         const squash = 1 / Math.sqrt(stretch);
         bodyRef.current.scale.set(squash, stretch, squash);
         bodyRef.current.rotation.z = 0;
+        bodyRef.current.rotation.x = 0;
       }
       // Arms raised OUTWARD & UP during jump!
       if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.z = -2.35;
-        rightArmRef.current.rotation.z = 2.35;
+        leftArmRef.current.rotation.set(0, 0, -2.35);
+        rightArmRef.current.rotation.set(0, 0, 2.35);
       }
     } else {
       const tilePos = BOARD_TILES[a.displayedTile]?.pos || [0, 0, 0];
@@ -277,44 +314,69 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
 
       const bounce = isWinner
         ? Math.abs(Math.sin(t * 9)) * 0.35
-        : isDancing
-          ? Math.abs(Math.sin(t * 11)) * 0.22
-          : isCurrentTurn
-            ? Math.abs(Math.sin(t * 4.5)) * 0.1
-            : Math.sin(t * 2.4 + player.name.length) * 0.025;
+        : isLaughing
+          ? Math.abs(Math.sin(t * 15)) * 0.28
+          : isClapping
+            ? Math.abs(Math.sin(t * 10)) * 0.1
+            : isDancing
+              ? Math.abs(Math.sin(t * 11)) * 0.22
+              : isCurrentTurn
+                ? Math.abs(Math.sin(t * 4.5)) * 0.1
+                : Math.sin(t * 2.4 + player.name.length) * 0.025;
       groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, targetY + bounce, dt * 12);
 
       if (bodyRef.current) {
         bodyRef.current.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 10);
         if (isFiery) {
           bodyRef.current.rotation.z = Math.sin(t * 28) * 0.12;
+          bodyRef.current.rotation.x = 0;
+        } else if (isLaughing) {
+          // Laughing straight up with joyful head-back tilt (no dizzy sway!)
+          bodyRef.current.rotation.z = 0;
+          bodyRef.current.rotation.x = -0.14 - Math.abs(Math.sin(t * 15)) * 0.12;
+        } else if (isClapping) {
+          bodyRef.current.rotation.z = 0;
+          bodyRef.current.rotation.x = 0.06;
         } else if (isDancing) {
           bodyRef.current.rotation.z = Math.sin(t * 14) * 0.2;
+          bodyRef.current.rotation.x = 0;
         } else if (isSad) {
           bodyRef.current.rotation.z = Math.sin(t * 9) * 0.12;
+          bodyRef.current.rotation.x = 0.1;
         } else {
           bodyRef.current.rotation.z = THREE.MathUtils.lerp(bodyRef.current.rotation.z, 0, dt * 8);
+          bodyRef.current.rotation.x = THREE.MathUtils.lerp(bodyRef.current.rotation.x, 0, dt * 8);
         }
       }
 
       // CORRECT OUTWARD ARM ROTATIONS (Left = negative Z, Right = positive Z!)
       if (leftArmRef.current && rightArmRef.current) {
-        if (isDancing) {
+        if (isClapping) {
+          // Real clapping motion in front of the chest!
+          const clap = Math.abs(Math.sin(t * 14));
+          leftArmRef.current.rotation.set(-1.15, 0.3 + clap * 0.55, -0.32);
+          rightArmRef.current.rotation.set(-1.15, -(0.3 + clap * 0.55), 0.32);
+        } else if (isLaughing) {
+          // Hands bouncing excitedly while hopping with laughter!
+          const laughPop = Math.abs(Math.sin(t * 15)) * 0.35;
+          leftArmRef.current.rotation.set(-0.35, 0, -1.05 - laughPop);
+          rightArmRef.current.rotation.set(-0.35, 0, 1.05 + laughPop);
+        } else if (isDancing) {
           // Pumping silly celebration dance high in the air!
-          leftArmRef.current.rotation.z = -2.25 + Math.sin(t * 16) * 0.55;
-          rightArmRef.current.rotation.z = 2.25 + Math.sin(t * 16) * 0.55;
+          leftArmRef.current.rotation.set(0, 0, -2.25 + Math.sin(t * 16) * 0.55);
+          rightArmRef.current.rotation.set(0, 0, 2.25 + Math.sin(t * 16) * 0.55);
         } else if (isSad) {
           // Droopy sad arms hanging low outside the body
-          leftArmRef.current.rotation.z = -0.18;
-          rightArmRef.current.rotation.z = 0.18;
+          leftArmRef.current.rotation.set(0, 0, -0.18);
+          rightArmRef.current.rotation.set(0, 0, 0.18);
         } else if (isCurrentTurn) {
           // Friendly wave with right arm!
-          leftArmRef.current.rotation.z = -0.52 - Math.sin(t * 5) * 0.12;
-          rightArmRef.current.rotation.z = 2.15 + Math.sin(t * 9) * 0.38;
+          leftArmRef.current.rotation.set(0, 0, -0.52 - Math.sin(t * 5) * 0.12);
+          rightArmRef.current.rotation.set(0, 0, 2.15 + Math.sin(t * 9) * 0.38);
         } else {
           // Clean relaxed outward pose
-          leftArmRef.current.rotation.z = -0.48 - Math.sin(t * 2.5 + player.name.length) * 0.08;
-          rightArmRef.current.rotation.z = 0.48 + Math.sin(t * 2.5 + player.name.length) * 0.08;
+          leftArmRef.current.rotation.set(0, 0, -0.48 - Math.sin(t * 2.5 + player.name.length) * 0.08);
+          rightArmRef.current.rotation.set(0, 0, 0.48 + Math.sin(t * 2.5 + player.name.length) * 0.08);
         }
       }
     }
@@ -331,7 +393,8 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
   const activeTex = faceTexture || fallbackTexture;
   const exprType = player.expression?.type || null;
   const showSadTears = player.mood === 'sad' || exprType === 'cry';
-  const showJoyStars = isWinner || player.mood === 'dance' || exprType === 'clap' || exprType === 'laugh';
+  const showLaughTears = exprType === 'laugh';
+  const showJoyStars = isWinner || player.mood === 'dance' || exprType === 'clap';
   const showAnimeFire = exprType === 'fire';
 
   const diceBadge =
@@ -423,13 +486,16 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
 
         {/* Mood & Live Reaction Effects right over the Selfie Face! */}
         {showSadTears && <CryingTears />}
+        {showLaughTears && <LaughingTears />}
         {showJoyStars && <JoySparkles />}
         {showAnimeFire && <AnimeFireAura />}
 
-        {/* 3D Sprite Nameplate (depth-tested so the 3D Dice ALWAYS renders in front of it!) */}
-        <sprite position={[0, 1.62, 0]} scale={[1.75, 0.44, 1]}>
-          <spriteMaterial map={nameplateTexture} transparent depthTest depthWrite={false} />
-        </sprite>
+        {/* 3D Sprite Nameplate (hidden while dice rolls & depth-tested so 3D Dice is ALWAYS in front!) */}
+        {!hideNameplate && (
+          <sprite position={[0, 1.62, 0]} scale={[1.75, 0.44, 1]}>
+            <spriteMaterial map={nameplateTexture} transparent depthTest depthWrite={false} />
+          </sprite>
+        )}
       </group>
     </group>
   );

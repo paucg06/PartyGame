@@ -1,103 +1,111 @@
-import React from 'react';
-import { Monitor, Smartphone, Mountain } from 'lucide-react';
-import MountainScene from '../scene/MountainScene.jsx';
+import React, { useEffect } from 'react';
+import PartyLinesBackdrop from '../components/PartyLinesBackdrop.jsx';
 
 export default function LandingPage({ onSelectHost, onSelectJoin }) {
+  // Support PlayStation / Smart TV D-pad & Arrow keys right on the initial screen!
+  useEffect(() => {
+    const getButtons = () => Array.from(document.querySelectorAll('button:not(:disabled)'));
+    const moveFocus = (delta) => {
+      const list = getButtons();
+      if (!list.length) return;
+      const idx = list.indexOf(document.activeElement);
+      const next = idx === -1 ? 0 : (idx + delta + list.length) % list.length;
+      list[next]?.focus();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        moveFocus(1);
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        moveFocus(-1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    let rafId = 0;
+    let lastAt = 0;
+    const poll = (now) => {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const gp = pads && Array.from(pads).find((p) => p && p.connected);
+      if (gp && now - lastAt > 220) {
+        if (gp.buttons[13]?.pressed || gp.buttons[15]?.pressed) {
+          moveFocus(1);
+          lastAt = now;
+        } else if (gp.buttons[12]?.pressed || gp.buttons[14]?.pressed) {
+          moveFocus(-1);
+          lastAt = now;
+        } else if (gp.buttons[0]?.pressed) {
+          const el = document.activeElement;
+          if (el && el.tagName === 'BUTTON') el.click();
+          else moveFocus(1);
+          lastAt = now + 150;
+        }
+      }
+      rafId = requestAnimationFrame(poll);
+    };
+    rafId = requestAnimationFrame(poll);
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      cancelAnimationFrame(rafId);
+    };
+  }, []);
+
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      {/* Live 3D Mountain Preview in Background */}
-      <div style={{ position: 'absolute', inset: 0 }}>
-        <MountainScene roomState={null} />
-      </div>
-
-      {/* Centered Hero Overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-          background: 'radial-gradient(circle at center, rgba(15,23,42,0.12), rgba(15,23,42,0.45))',
-          pointerEvents: 'none',
-        }}
-      >
+      <PartyLinesBackdrop>
         <div
-          className="glass-panel animate-pop"
           style={{
-            pointerEvents: 'auto',
-            width: 'min(540px, 94vw)',
-            padding: '34px 30px',
-            textAlign: 'center',
+            width: '100%',
+            height: '100%',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 20,
+            justifyContent: 'center',
+            padding: 24,
+            gap: 28,
           }}
         >
-          <div
+          <img
+            src="/logo.png"
+            alt="Logo del juego"
+            className="animate-pop"
             style={{
-              background: '#fef3c7',
-              color: '#b45309',
-              padding: '6px 16px',
-              borderRadius: 999,
-              fontWeight: 800,
-              fontSize: 13,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
+              width: 'min(420px, 82vw)',
+              maxHeight: '42vh',
+              objectFit: 'contain',
+              filter: 'drop-shadow(0 14px 28px rgba(15, 23, 42, 0.35))',
             }}
-          >
-            <Mountain size={16} /> EDICIÓN 3D MULTIJUGADOR
-          </div>
-
-          <div>
-            <h1
-              style={{
-                fontSize: 'clamp(36px, 6vw, 52px)',
-                lineHeight: 1.02,
-                color: '#0f172a',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              CUMBRE <span style={{ color: '#f59e0b' }}>PARTY</span>
-            </h1>
-            <p style={{ marginTop: 10, fontSize: 16, fontWeight: 700, color: '#475569' }}>
-              Sube a la cima en 3D con dados, trampas, selfies como personajes y minijuegos desde el móvil.
-            </p>
-          </div>
+          />
 
           <div
+            className="animate-pop"
             style={{
-              width: '100%',
+              width: 'min(420px, 90vw)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 14,
-              marginTop: 6,
+              gap: 16,
             }}
           >
             <button
               className="party-btn btn-primary"
-              style={{ width: '100%', padding: '18px 24px', fontSize: 20 }}
+              style={{ width: '100%', padding: '20px 24px', fontSize: 22 }}
               onClick={onSelectHost}
             >
-              <Monitor size={24} />
-              CREAR PARTIDA (Pantalla TV / PC)
+              Crear Partida
             </button>
 
             <button
               className="party-btn btn-sky"
-              style={{ width: '100%', padding: '16px 24px', fontSize: 19 }}
+              style={{ width: '100%', padding: '18px 24px', fontSize: 21 }}
               onClick={onSelectJoin}
             >
-              <Smartphone size={22} />
-              UNIRSE A PARTIDA (Móvil)
+              Unirse a Partida
             </button>
           </div>
         </div>
-      </div>
+      </PartyLinesBackdrop>
     </div>
   );
 }

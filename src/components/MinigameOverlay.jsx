@@ -88,19 +88,25 @@ export default function MinigameOverlay({ roomState, onContinue }) {
             <span
               className="font-display"
               style={{
-                background: mg.category === 'spicy' ? '#e11d48' : '#10b981',
+                background: tMeta.color || '#2563eb',
                 color: '#fff',
-                padding: '6px 14px',
+                padding: '7px 16px',
                 borderRadius: '999px',
-                fontSize: 15,
+                fontSize: 16,
                 fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 7,
               }}
             >
-              {mg.category === 'spicy' ? <Flame size={16} /> : <TypeIcon size={16} />}
-              {tMeta.title}
+              {mg.type === 'spicy' ? <Flame size={17} /> : <TypeIcon size={17} />}
+              {isQuizMode
+                ? 'CULTURA GENERAL (TODOS VOTAN)'
+                : isMajorityMode
+                  ? '¿QUÉ ELEGIRÍA LA MAYORÍA? (VOTO DE GRUPO)'
+                  : mg.type === 'spicy'
+                    ? `MODO SPICY: SOBRE ${subject?.name?.toUpperCase() || ''}`
+                    : `ADIVINA SOBRE ${subject?.name?.toUpperCase() || ''}`}
             </span>
 
             <button
@@ -167,14 +173,14 @@ export default function MinigameOverlay({ roomState, onContinue }) {
             <h2 style={{ fontSize: 'clamp(22px, 2.8vw, 34px)', lineHeight: 1.2, color: '#0f172a' }}>
               {mg.prompt}
             </h2>
-            <p style={{ marginTop: 6, fontSize: 15, color: '#64748b', fontWeight: 800 }}>
+            <p style={{ marginTop: 6, fontSize: 15, color: '#475569', fontWeight: 800 }}>
               {isReveal
                 ? results?.summaryNote || '¡Puntos repartidos para la Tienda de Puteo!'
                 : isQuizMode
-                  ? '¡Responde rápido desde tu móvil! Acertar = +100 pts para la Tienda.'
+                  ? 'Votad todos la respuesta correcta: cuanto más rápido aciertes, más puntos ganas.'
                   : isMajorityMode
-                    ? '¡Vota desde tu móvil! La mayoría gana +100 pts para la Tienda.'
-                    : `Estilo Dixit: si aciertan algunos (no todos), acertantes +100 pts y ${subject?.name} +150 pts (x1.5).`}
+                    ? 'Voto de grupo: quienes elijan la opción más votada por la mayoría ganan puntos según su rapidez.'
+                    : `Adivina qué elegirá ${subject?.name}: si aciertan algunos (ni todos ni ninguno), acertantes ganan por velocidad y ${subject?.name} x1.5.`}
             </p>
           </div>
         </div>
