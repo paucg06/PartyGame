@@ -381,7 +381,11 @@ export class GameManager {
           };
           active.tileIndex = newIndex;
           this.broadcast(room);
-          this.schedule(room, () => this.activateTurnReady(room), Math.max(850, steps.length * 380 + 380));
+          this.schedule(
+            room,
+            () => this.resolveLanding(room, active, { fromSabotage: true, chainDepth: 1 }),
+            Math.max(850, steps.length * 380 + 380)
+          );
         }, 2100);
         return;
       }
@@ -555,10 +559,12 @@ export class GameManager {
     }, hopDuration);
   }
 
-  resolveLanding(room, player) {
+  resolveLanding(room, player, opts = {}) {
+    const { fromSabotage = false, chainDepth = 0 } = opts;
+    const finishAction = () => (fromSabotage ? this.activateTurnReady(room) : this.nextTurn(room));
     const tile = BOARD_TILES[player.tileIndex];
     if (!tile) {
-      this.nextTurn(room);
+      finishAction();
       return;
     }
 
@@ -584,7 +590,7 @@ export class GameManager {
       room.phase = 'TILE_EVENT';
       room.tileEvent = {
         type: 'retreat',
-        title: Math.abs(backSteps) >= 8 ? `¡CAÍDA SALVAJE ${backSteps}!` : `¡TRAMPA! ${backSteps} CASILLAS`,
+        title: Math.abs(backSteps) >= 5 ? `¡CAÍDA SALVAJE ${backSteps}!` : `¡TRAMPA! ${backSteps} CASILLAS`,
         subtitle: `${player.name} cae y retrocede ${Math.abs(backSteps)} casillas`,
         playerId: player.id,
         delta: backSteps,
@@ -605,7 +611,17 @@ export class GameManager {
         player.tileIndex = newIndex;
         this.broadcast(room);
 
-        this.schedule(room, () => this.nextTurn(room), Math.max(900, steps.length * 360 + 420));
+        this.schedule(
+          room,
+          () => {
+            if (chainDepth < 2 && newIndex > 0) {
+              this.resolveLanding(room, player, { fromSabotage, chainDepth: chainDepth + 1 });
+            } else {
+              finishAction();
+            }
+          },
+          Math.max(900, steps.length * 360 + 420)
+        );
       }, 1750);
       return;
     }
@@ -638,7 +654,7 @@ export class GameManager {
         delta: 0,
       };
       this.broadcast(room);
-      this.schedule(room, () => this.nextTurn(room), 2050);
+      this.schedule(room, finishAction, 2050);
       return;
     }
 
@@ -654,17 +670,23 @@ export class GameManager {
         delta: 0,
       };
       this.broadcast(room);
-      this.schedule(room, () => this.nextTurn(room), 2050);
+      this.schedule(room, finishAction, 2050);
       return;
     }
 
     if (tile.type === 'chaos') {
-      this.triggerChaosEvent(room, player);
+      this.triggerChaosEvent(room, player, fromSabotage);
       return;
     }
 
     if (tile.type === 'minigame') {
+      room.returnToTurnReadyAfterMinigame = fromSabotage;
       this.startMinigame(room, player, tile.minigameType || null);
+      return;
+    }
+
+    if (fromSabotage) {
+      finishAction();
       return;
     }
 
@@ -688,7 +710,8 @@ export class GameManager {
     this.schedule(room, () => this.nextTurn(room), 1250);
   }
 
-  triggerChaosEvent(room, player) {
+  triggerChaosEvent(room, player, fromSabotage = false) {
+    const finishAction = () => (fromSabotage ? this.activateTurnReady(room) : this.nextTurn(room));
     const others = room.players.filter((p) => p.id !== player.id);
     const roll = Math.random();
 
@@ -710,7 +733,7 @@ export class GameManager {
           delta: 0,
         };
         this.broadcast(room);
-        this.schedule(room, () => this.nextTurn(room), 2300);
+        this.schedule(room, finishAction, 2300);
         return;
       }
     }
@@ -730,7 +753,7 @@ export class GameManager {
         delta: 0,
       };
       this.broadcast(room);
-      this.schedule(room, () => this.nextTurn(room), 2200);
+      this.schedule(room, finishAction, 2200);
       return;
     }
 
@@ -745,7 +768,7 @@ export class GameManager {
       delta: 0,
     };
     this.broadcast(room);
-    this.schedule(room, () => this.nextTurn(room), 2000);
+    this.schedule(room, finishAction, 2000);
   }
 
   calcSpeedPoints(voteTime, startedAt, durationMs) {
@@ -910,23 +933,29 @@ export class GameManager {
         }
       }
     } else {
-      // MAJORITY ("¿Qué elegiría la mayoría?") — Most voted option(s) + speed bonus!
-      const maxVotes = Math.max(...counts, 1);
-      const topIndices = counts
-        .map((c, idx) => (c === maxVotes ? idx : -1))
-        .filter((idx) => idx !== -1);
-      winningOption = topIndices[0] ?? 0;
+      // MAJORITY ("¿Qué elegiría la mayoría?") — TIE = 0 POINTS FOR EVERYONE!
+      const maxVotes = Math.max(...counts, 0);
+      const topIndices =
+        maxVotes > 0
+          ? counts.map((c, idx) => (c === maxVotes ? idx : -1)).filter((idx) => idx !== -1)
+          : [];
 
-      for (const p of room.players) {
-        if (topIndices.includes(mg.votes[p.id])) {
-          const pts = this.calcSpeedPoints(mg.voteTimes?.[p.id], mg.startedAt, mg.durationMs);
-          winners.push(p.id);
-          p.points = (p.points || 0) + pts;
-          p.mood = 'dance';
-          rewards[p.id] = { points: pts };
+      if (topIndices.length !== 1) {
+        winningOption = -1;
+        summaryNote = '¡Empate en la votación de grupo! Nadie se lleva puntos.';
+      } else {
+        winningOption = topIndices[0];
+        for (const p of room.players) {
+          if (mg.votes[p.id] === winningOption) {
+            const pts = this.calcSpeedPoints(mg.voteTimes?.[p.id], mg.startedAt, mg.durationMs);
+            winners.push(p.id);
+            p.points = (p.points || 0) + pts;
+            p.mood = 'dance';
+            rewards[p.id] = { points: pts };
+          }
         }
+        summaryNote = '¡Quienes coincidieron con la mayoría ganan puntos según su rapidez!';
       }
-      summaryNote = '¡Quienes coincidieron con la mayoría ganan puntos según su rapidez!';
     }
 
     mg.results = {
@@ -942,13 +971,22 @@ export class GameManager {
     room.phase = 'MINIGAME_REVEAL';
     this.broadcast(room);
 
-    this.schedule(room, () => this.nextTurn(room), 8000);
+    this.schedule(room, () => this.afterMinigameReveal(room), 8000);
+  }
+
+  afterMinigameReveal(room) {
+    if (room.returnToTurnReadyAfterMinigame) {
+      room.returnToTurnReadyAfterMinigame = false;
+      this.activateTurnReady(room);
+    } else {
+      this.nextTurn(room);
+    }
   }
 
   continueFromReveal(code) {
     const room = this.getRoom(code);
     if (!room || room.phase !== 'MINIGAME_REVEAL') return;
-    this.nextTurn(room);
+    this.afterMinigameReveal(room);
   }
 
   nextTurn(room) {

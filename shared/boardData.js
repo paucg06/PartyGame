@@ -97,12 +97,12 @@ const RAW_TILES = [
   { pos: [0.44, 2.15, 3.25], rot: [-180, -11, -180], type: 'retreat', value: -2, radius: 0.24 },                          // 9
   { pos: [-1.13, 2.24, 3.36], rot: [-180, 2, -180], type: 'gate', value: 4, radius: 0.28 },                               // 10 (Puente 1: 4+)
   { pos: [-2.65, 2.04, 3.21], rot: [-180, 37, -180], type: 'minigame', minigameType: 'what_would', value: 0, radius: 0.24 }, // 11
-  { pos: [-3.58, 2.09, 2.62], rot: [-180, 18, -180], type: 'minigame', minigameType: 'spicy', value: 0, radius: 0.24 },   // 12
-  { pos: [-4.74, 2.13, 2.41], rot: [-180, 32, -180], type: 'retreat', value: -3, radius: 0.24 },                          // 13
-  { pos: [-5.05, 2.29, 1.44], rot: [0, 39, 0], type: 'double_dice', value: 0, radius: 0.24 },                             // 14
-  { pos: [-4.16, 2.41, 1.33], rot: [0, 0, 0], type: 'minigame', minigameType: 'trivia', value: 0, radius: 0.24 },         // 15
-  { pos: [-3.25, 2.56, 1.29], rot: [0, 32, 0], type: 'normal', value: 0, radius: 0.24 },                                  // 16
-  { pos: [-3.79, 2.6, 0.19], rot: [0, 0, 0], type: 'retreat', value: -10, radius: 0.44 },                                 // 17 (SALVAJADA -10!)
+  { pos: [-3.58, 2.09, 2.62], rot: [-180, 18, -180], type: 'double_dice', value: 0, radius: 0.24 },                         // 12 (2x Dado!)
+  { pos: [-4.74, 2.13, 2.41], rot: [-180, 32, -180], type: 'minigame', minigameType: 'spicy', value: 0, radius: 0.24 },     // 13 (Spicy!)
+  { pos: [-5.05, 2.29, 1.44], rot: [0, 39, 0], type: 'normal', value: 0, radius: 0.24 },                                    // 14 (Normal)
+  { pos: [-4.16, 2.41, 1.33], rot: [0, 0, 0], type: 'minigame', minigameType: 'trivia', value: 0, radius: 0.24 },           // 15
+  { pos: [-3.25, 2.56, 1.29], rot: [0, 32, 0], type: 'chaos', value: 0, radius: 0.24 },                                     // 16 (Caos ?)
+  { pos: [-3.79, 2.6, 0.19], rot: [0, 0, 0], type: 'retreat', value: -5, radius: 0.44 },                                    // 17 (Trampa -5!)
   { pos: [-2.76, 3.07, -0.04], rot: [11, 2, 30], type: 'minigame', minigameType: 'majority', value: 0, radius: 0.24 },    // 18
   { pos: [-1.85, 3.3, 0.23], rot: [0, 43, 0], type: 'gate', value: 6, radius: 0.28 },                                     // 19 (Puente 2: 6!)
   { pos: [-1.6, 4.49, -1.6], rot: [0, 0, 0], type: 'minigame', minigameType: 'what_would', value: 0, radius: 0.24 },      // 20
@@ -117,9 +117,9 @@ const RAW_TILES = [
   { pos: [0.83, 5.84, -2.52], rot: [-180, 61, -180], type: 'minigame', minigameType: 'what_would', value: 0, radius: 0.24 }, // 29
   { pos: [-0.02, 5.82, -2.62], rot: [-180, 79, -180], type: 'chaos', value: 0, radius: 0.24 },                            // 30
   { pos: [-0.65, 5.82, -3.28], rot: [-180, 72, -180], type: 'minigame', minigameType: 'spicy', value: 0, radius: 0.24 },  // 31
-  { pos: [-0.34, 7.04, -4.84], rot: [-180, 84, -180], type: 'gate', value: 2, radius: 0.28 },                             // 32 (Puente 3: 2+)
-  { pos: [0.39, 7.09, -4.16], rot: [0, 73, 0], type: 'minigame', minigameType: 'trivia', value: 0, radius: 0.24 },        // 33
-  { pos: [1.41, 7.2, -4.07], rot: [0, 75, 0], type: 'gold_dice', value: 0, radius: 0.36 },                                // 34
+  { pos: [-0.34, 7.04, -4.84], rot: [-180, 84, -180], type: 'minigame', minigameType: 'what_would', value: 0, radius: 0.24 }, // 32 (Igual que la 29!)
+  { pos: [0.39, 7.09, -4.16], rot: [0, 73, 0], type: 'minigame', minigameType: 'trivia', value: 0, radius: 0.24 },           // 33
+  { pos: [1.41, 7.2, -4.07], rot: [0, 75, 0], type: 'gate', value: 5, radius: 0.36 },                                        // 34 (Muro / Puente 3: 5+!)
   { pos: [0.79, 7.21, -4.77], rot: [0, 58, 0], type: 'chaos', value: 0, radius: 0.24 },                                   // 35
   { pos: [0.37, 7.25, -5.4], rot: [-180, 77, -180], type: 'minigame', minigameType: 'majority', value: 0, radius: 0.24 }, // 36
   { pos: [0.48, 7.93, -5.96], rot: [0, 73, 0], type: 'minigame', minigameType: 'spicy', value: 0, radius: 0.24 },         // 37

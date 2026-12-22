@@ -904,7 +904,7 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
           <div className="animate-pop" style={{ textAlign: 'center', width: '100%' }}>
             <div
               className="font-display"
-              style={{ fontSize: 24, color: '#fde047', marginBottom: 20 }}
+              style={{ fontSize: 24, color: '#fde047', marginBottom: 12 }}
             >
               {me.specialDice === 'gold'
                 ? '✨ ¡TIENES DADO DORADO (4-6)!'
@@ -914,6 +914,23 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
                     ? '🎲🎲 ¡TIENES DOBLE DADO!'
                     : '¡ES TU TURNO!'}
             </div>
+            {TOTAL_TILES - 1 - me.tileIndex > 0 && TOTAL_TILES - 1 - me.tileIndex <= 6 && (
+              <div
+                className="font-display"
+                style={{
+                  display: 'inline-block',
+                  marginBottom: 16,
+                  padding: '6px 16px',
+                  borderRadius: 999,
+                  background: '#fef3c7',
+                  color: '#92400e',
+                  fontSize: 15,
+                  border: '2px solid #f59e0b',
+                }}
+              >
+                ¡META A {TOTAL_TILES - 1 - me.tileIndex}! Saca un {TOTAL_TILES - 1 - me.tileIndex} EXACTO para ganar
+              </div>
+            )}
             <button
               className="party-btn btn-primary pulse-cta"
               onClick={handleRoll}
