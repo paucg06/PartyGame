@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: cumbre-party
+    runtime: node
+    plan: free
+    buildCommand: npm install --legacy-peer-deps && npm run build
+    startCommand: node server/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production

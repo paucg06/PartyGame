@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'fs';
 import http from 'http';
 import os from 'os';
 import path from 'path';
@@ -52,9 +53,9 @@ app.get('/api/network-info', (req, res) => {
   });
 });
 
-// Serve built frontend in production
-if (process.env.NODE_ENV === 'production') {
-  const distPath = path.join(__dirname, '..', 'dist');
+// Serve built frontend automatically whenever dist/ exists (Render / production)
+const distPath = path.join(__dirname, '..', 'dist');
+if (process.env.NODE_ENV === 'production' || fs.existsSync(path.join(distPath, 'index.html'))) {
   app.use(express.static(distPath));
   app.get('*', (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
