@@ -2,8 +2,15 @@ import { BOARD_TILES, GATE_INDICES, PLAYER_COLORS, SHOP_ITEMS, TOTAL_TILES } fro
 import { pickMinigame } from '../shared/minigameQuestions.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const BOT_NAMES = ['PepeBot', 'LunaBot', 'KikoBot', 'NoraBot', 'TitoBot'];
-const COOLDOWN_MS = 6000;
+const BOT_PROFILES = [
+  { name: 'Eustaquio', avatar: '/bots/eustaquio.jpg' },
+  { name: 'Fulgencio', avatar: '/bots/fulgencio.jpg' },
+  { name: 'Gertrudis', avatar: '/bots/gertrudis.jpg' },
+  { name: 'Pancracio', avatar: '/bots/pancracio.jpg' },
+  { name: 'Hermenegildo', avatar: '/bots/hermenegildo.jpg' },
+  { name: 'Gumersinda', avatar: '/bots/gumersinda.jpg' },
+  { name: 'Rigoberto', avatar: '/bots/rigoberto.jpg' },
+];
 
 function generateCode(existingCodes) {
   let code = '';
@@ -177,20 +184,31 @@ export class GameManager {
 
   addBot(code) {
     const room = this.getRoom(code);
-    if (!room || room.phase !== 'LOBBY' || room.players.length >= 8) return null;
+    const currentBots = room ? room.players.filter((p) => p.isBot).length : 0;
+    if (!room || room.phase !== 'LOBBY' || room.players.length >= 8 || currentBots >= 7) return null;
 
+    // Pick a RANDOM unused color so bots get varied colors every match!
     const usedColors = new Set(room.players.map((p) => p.color));
+    const freeColors = PLAYER_COLORS.filter((c) => !usedColors.has(c.hex));
     const chosenColor =
-      PLAYER_COLORS.find((c) => !usedColors.has(c.hex))?.hex ||
-      PLAYER_COLORS[room.players.length % PLAYER_COLORS.length].hex;
+      freeColors.length > 0
+        ? freeColors[Math.floor(Math.random() * freeColors.length)].hex
+        : PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)].hex;
 
-    const botIndex = room.players.filter((p) => p.isBot).length;
+    // Pick a RANDOM unused weird-named LinkedIn bot profile!
+    const usedNames = new Set(room.players.map((p) => p.name));
+    const freeProfiles = BOT_PROFILES.filter((bp) => !usedNames.has(bp.name));
+    const profile =
+      freeProfiles.length > 0
+        ? freeProfiles[Math.floor(Math.random() * freeProfiles.length)]
+        : BOT_PROFILES[currentBots % BOT_PROFILES.length];
+
     const bot = {
-      id: `bot_${Date.now().toString(36)}_${botIndex}`,
+      id: `bot_${Date.now().toString(36)}_${currentBots}`,
       socketId: null,
-      name: BOT_NAMES[botIndex % BOT_NAMES.length],
+      name: profile.name,
       color: chosenColor,
-      avatar: null,
+      avatar: profile.avatar,
       tileIndex: 0,
       points: 0,
       specialDice: null,
