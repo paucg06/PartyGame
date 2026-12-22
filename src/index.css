@@ -1,0 +1,147 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #1e293b;
+  color: #0f172a;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: 'Fredoka', sans-serif;
+}
+
+/* Tactile Nintendo / Wii Party Button Style */
+.party-btn {
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 700;
+  border: none;
+  border-radius: 18px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  user-select: none;
+}
+
+.party-btn:active:not(:disabled) {
+  transform: translateY(3px) scale(0.98);
+}
+
+.party-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 6px 0 #b45309, 0 10px 20px rgba(180, 83, 9, 0.35);
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-emerald {
+  background: #10b981;
+  color: #ffffff;
+  box-shadow: 0 6px 0 #047857, 0 10px 20px rgba(4, 120, 87, 0.32);
+}
+
+.btn-sky {
+  background: #0ea5e9;
+  color: #ffffff;
+  box-shadow: 0 6px 0 #0369a1, 0 10px 20px rgba(3, 105, 161, 0.32);
+}
+
+.btn-rose {
+  background: #f43f5e;
+  color: #ffffff;
+  box-shadow: 0 6px 0 #be123c, 0 10px 20px rgba(190, 18, 60, 0.32);
+}
+
+.btn-dark {
+  background: #1e293b;
+  color: #ffffff;
+  box-shadow: 0 5px 0 #0f172a;
+}
+
+.glass-panel {
+  background: rgba(255, 252, 245, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 3px solid rgba(255, 255, 255, 0.95);
+  border-radius: 26px;
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.24);
+}
+
+.glass-dark {
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  color: #ffffff;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-pop {
+  animation: popIn 0.32s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+}
+
+@keyframes floatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-180px) scale(1.2);
+  }
+}
+
+.reaction-bubble {
+  animation: floatUp 2.4s ease-out forwards;
+}
+
+@keyframes pulseBig {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+.pulse-cta {
+  animation: pulseBig 1.4s ease-in-out infinite;
+}

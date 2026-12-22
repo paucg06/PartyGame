@@ -1,0 +1,1421 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cumbre Party — Editor 3D de Casillas y Cascadas</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: #0f172a;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+        position: relative;
+      }
+      #canvas-host {
+        width: 100%;
+        height: 100%;
+      }
+      .hud-top {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .panel {
+        pointer-events: auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px;
+        background: rgba(15, 23, 42, 0.88);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        padding: 7px 11px;
+        border-radius: 13px;
+        font-size: 12px;
+      }
+      .slider-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: #e2e8f0;
+        font-weight: 700;
+      }
+      input[type='range'] {
+        width: 68px;
+        accent-color: #f59e0b;
+      }
+      button {
+        background: #334155;
+        color: #f8fafc;
+        border: none;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-weight: 700;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      button.active {
+        background: #f59e0b;
+        color: #0f172a;
+      }
+      button.emerald {
+        background: #10b981;
+        color: #ffffff;
+      }
+      button.sky {
+        background: #0ea5e9;
+        color: #ffffff;
+      }
+      button.danger {
+        background: #ef4444;
+        color: #ffffff;
+      }
+      select {
+        background: #1e293b;
+        color: #fff;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 5px 8px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      #inspector {
+        position: absolute;
+        top: 68px;
+        right: 12px;
+        width: 248px;
+        background: rgba(15, 23, 42, 0.92);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(250, 204, 21, 0.4);
+        border-radius: 16px;
+        padding: 14px;
+        z-index: 15;
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 12px;
+      }
+      #inspector.visible {
+        display: flex;
+      }
+      .insp-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .insp-row input[type='range'] {
+        width: 118px;
+      }
+      .nudge-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+      #loading-box {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: rgba(15, 23, 42, 0.78);
+        z-index: 20;
+        font-size: 20px;
+        font-weight: 700;
+        gap: 10px;
+      }
+      #status-bar {
+        position: absolute;
+        bottom: 12px;
+        left: 12px;
+        background: rgba(15, 23, 42, 0.86);
+        padding: 7px 13px;
+        border-radius: 10px;
+        font-size: 12px;
+        color: #cbd5e1;
+        font-family: ui-monospace, monospace;
+        z-index: 10;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.174.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.174.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="loading-box">
+      <div>Cargando mapa.glb en el Editor 3D...</div>
+      <div id="loading-pct" style="font-size: 15px; color: #facc15">0%</div>
+    </div>
+
+    <div class="hud-top">
+      <div class="panel">
+        <strong>Editor 3D</strong>
+        <button id="btn-reset">Centrar</button>
+        <button id="btn-rot-y">Girar 90°</button>
+        <label class="slider-group">
+          Delight <input id="sl-delight" type="range" min="0" max="100" value="58" />
+        </label>
+        <label class="slider-group">
+          Cartoon <input id="sl-poster" type="range" min="0" max="100" value="48" />
+        </label>
+        <label class="slider-group">
+          Rim <input id="sl-rim" type="range" min="0" max="100" value="65" />
+        </label>
+        <label class="slider-group">
+          Color <input id="sl-sat" type="range" min="80" max="180" value="132" />
+        </label>
+        <label class="slider-group" title="Filtro pixelado retro Nintendo/DS">
+          Pixel <input id="sl-pixel" type="range" min="0" max="100" value="0" />
+        </label>
+        <label class="slider-group">
+          Nubes Y: <span id="val-clouds" style="color: #facc15; min-width: 30px">-0.5</span>
+          <input id="sl-clouds" type="range" min="-3.0" max="4.5" step="0.1" value="-0.5" />
+        </label>
+        <button id="btn-outline" class="active">Contorno: ON</button>
+      </div>
+
+      <div class="panel">
+        <button id="btn-mode-select" class="active">Seleccionar</button>
+        <button id="btn-mode-tile">+ Casilla</button>
+        <button id="btn-mode-wf">+ Cascada</button>
+        <button id="btn-mode-fire">+ 🔥 Fuego</button>
+        <button id="btn-mode-snow">+ ❄️ Nieve</button>
+        <button id="btn-mode-leaves">+ 🍃 Hojas</button>
+        <button id="btn-mode-mist">+ 🌫️ Niebla</button>
+        <button id="btn-mode-heat">+ ✨ Calor</button>
+        <select id="tile-type">
+          <option value="normal">Azul (Normal)</option>
+          <option value="minigame">Verde (Minijuego ★)</option>
+          <option value="retreat">Roja (Trampa -2)</option>
+          <option value="boost">Amarilla (Atajo +2)</option>
+          <option value="gold_dice">Dorada (Dado Dorado)</option>
+          <option value="double_dice">Naranja (Doble Dado)</option>
+          <option value="chaos">Morada (Caos ?)</option>
+          <option value="gate">Puerta (4+)</option>
+          <option value="summit">META (Cumbre)</option>
+        </select>
+        <button id="btn-copy" class="emerald">Copiar Todo (<span id="tile-count">0</span>)</button>
+      </div>
+    </div>
+
+    <!-- INSPECTOR DE ELEMENTO SELECCIONADO -->
+    <div id="inspector">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <strong id="insp-title" style="color: #facc15; font-size: 14px">Elemento</strong>
+        <button id="insp-close" style="padding: 3px 8px">✕</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
+        <button id="gizmo-translate" class="active">Mover (Flechas)</button>
+        <button id="gizmo-rotate">Rotar (3 Ejes)</button>
+      </div>
+
+      <div class="nudge-row">
+        <button id="nudge-xm">X -</button>
+        <button id="nudge-yp" class="sky">Y + (Subir)</button>
+        <button id="nudge-xp">X +</button>
+        <button id="nudge-zm">Z -</button>
+        <button id="nudge-ym" class="sky">Y - (Bajar)</button>
+        <button id="nudge-zp">Z +</button>
+      </div>
+
+      <!-- Rotación en 3 ejes para cualquier elemento -->
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.12)">
+        <div class="insp-row">
+          <span>Rot X:</span>
+          <input id="insp-rot-x" type="range" min="-180" max="180" step="2" value="0" />
+        </div>
+        <div class="insp-row">
+          <span>Rot Y:</span>
+          <input id="insp-rot-y" type="range" min="-180" max="180" step="2" value="0" />
+        </div>
+        <div class="insp-row">
+          <span>Rot Z:</span>
+          <input id="insp-rot-z" type="range" min="-180" max="180" step="2" value="0" />
+        </div>
+      </div>
+
+      <!-- Controles específicos de Casilla -->
+      <div id="insp-tile-fields" style="display: none; flex-direction: column; gap: 8px">
+        <div class="insp-row">
+          <span>Tipo:</span>
+          <select id="insp-tile-type">
+            <option value="start">Salida (Grande)</option>
+            <option value="normal">Azul (Normal)</option>
+            <option value="minigame">Verde (Minijuego ★)</option>
+            <option value="retreat">Roja (Trampa)</option>
+            <option value="boost">Amarilla (Atajo)</option>
+            <option value="gold_dice">Dorada (Dado Dorado)</option>
+            <option value="double_dice">Naranja (Doble Dado)</option>
+            <option value="chaos">Morada (Caos ?)</option>
+            <option value="gate">Puerta (4+)</option>
+            <option value="summit">META (Cumbre)</option>
+          </select>
+        </div>
+        <div class="insp-row">
+          <span>Valor:</span>
+          <select id="insp-tile-val">
+            <option value="0">0</option>
+            <option value="-2">-2</option>
+            <option value="-3">-3</option>
+            <option value="-4">-4</option>
+            <option value="2">+2</option>
+            <option value="3">+3</option>
+            <option value="4">4+</option>
+          </select>
+        </div>
+        <div class="insp-row">
+          <span>Tamaño:</span>
+          <input id="insp-tile-scale" type="range" min="0.16" max="0.85" step="0.02" value="0.24" />
+        </div>
+      </div>
+
+      <!-- Controles específicos de Cascada -->
+      <div id="insp-wf-fields" style="display: none; flex-direction: column; gap: 8px">
+        <div class="insp-row">
+          <span>Ancho W:</span>
+          <input id="insp-wf-w" type="range" min="0.3" max="3.6" step="0.05" value="0.95" />
+        </div>
+        <div class="insp-row">
+          <span>Alto H:</span>
+          <input id="insp-wf-h" type="range" min="0.5" max="7.0" step="0.1" value="2.3" />
+        </div>
+      </div>
+
+      <!-- Controles específicos de Partículas (Fuego / Nieve / Niebla / Calor) -->
+      <div id="insp-fx-fields" style="display: none; flex-direction: column; gap: 8px">
+        <div class="insp-row">
+          <span>Tamaño Zona:</span>
+          <input id="insp-fx-scale" type="range" min="0.4" max="3.5" step="0.1" value="1.0" />
+        </div>
+        <div class="insp-row">
+          <span>Intensidad:</span>
+          <input id="insp-fx-opacity" type="range" min="0.1" max="1.0" step="0.05" value="0.65" />
+        </div>
+      </div>
+
+      <button id="insp-delete" class="danger" style="width: 100%">Eliminar Seleccionado</button>
+    </div>
+
+    <div id="canvas-host"></div>
+    <div id="status-bar">Modo Seleccionar: haz clic en cualquier casilla o cascada para moverla o redimensionarla</div>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { TransformControls } from 'three/addons/controls/TransformControls.js';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+      const host = document.getElementById('canvas-host');
+      const loadingBox = document.getElementById('loading-box');
+      const loadingPct = document.getElementById('loading-pct');
+      const statusBar = document.getElementById('status-bar');
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog(0xf8e5cc, 52, 130);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.04;
+      host.appendChild(renderer.domElement);
+
+      const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.2, 260);
+      camera.position.set(0, 14, 28);
+
+      const orbit = new OrbitControls(camera, renderer.domElement);
+      orbit.enableDamping = true;
+      orbit.dampingFactor = 0.08;
+      orbit.target.set(0, 7.5, 0);
+      orbit.update();
+
+      // 3D Transform Gizmo for dragging selected tiles & waterfalls in X/Y/Z!
+      const transformControls = new TransformControls(camera, renderer.domElement);
+      transformControls.setMode('translate');
+      transformControls.setSize(0.75);
+      transformControls.addEventListener('dragging-changed', (e) => {
+        orbit.enabled = !e.value;
+      });
+      transformControls.addEventListener('objectChange', () => {
+        if (selectedItem) {
+          const p = selectedItem.mesh.position;
+          const r = selectedItem.mesh.rotation;
+          selectedItem.data.pos = [
+            Number(p.x.toFixed(2)),
+            Number(p.y.toFixed(2)),
+            Number(p.z.toFixed(2)),
+          ];
+          selectedItem.data.rot = [
+            Math.round(THREE.MathUtils.radToDeg(r.x)),
+            Math.round(THREE.MathUtils.radToDeg(r.y)),
+            Math.round(THREE.MathUtils.radToDeg(r.z)),
+          ];
+          document.getElementById('insp-rot-x').value = String(selectedItem.data.rot[0]);
+          document.getElementById('insp-rot-y').value = String(selectedItem.data.rot[1]);
+          document.getElementById('insp-rot-z').value = String(selectedItem.data.rot[2]);
+          saveLocal();
+        }
+      });
+      scene.add(transformControls.getHelper());
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Sky Dome
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          topColor: { value: new THREE.Color(0xdcf2b4) },
+          midColor: { value: new THREE.Color(0xfde3a0) },
+          bottomColor: { value: new THREE.Color(0xf7c9a0) },
+        },
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 midColor;
+          uniform vec3 bottomColor;
+          varying vec3 vWorldPos;
+          void main() {
+            float h = normalize(vWorldPos + vec3(0.0, 10.0, 0.0)).y;
+            vec3 c = mix(bottomColor, midColor, smoothstep(0.0, 0.25, h));
+            c = mix(c, topColor, smoothstep(0.25, 0.6, h));
+            gl_FragColor = vec4(c, 1.0);
+          }
+        `,
+      });
+      scene.add(new THREE.Mesh(new THREE.SphereGeometry(140, 24, 24), skyMat));
+
+      scene.add(new THREE.AmbientLight(0xfffaf0, 1.05));
+      scene.add(new THREE.HemisphereLight(0xfffbe6, 0xa8c2dc, 0.72));
+
+      // Adjustable Sea of Clouds (default Y = -0.5)
+      let cloudHeightOffset = -0.5;
+      const cloudFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(90, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 1 })
+      );
+      cloudFloor.rotation.x = -Math.PI / 2;
+      cloudFloor.position.y = cloudHeightOffset - 0.55;
+      scene.add(cloudFloor);
+
+      const cloudCount = 96;
+      const cloudMesh = new THREE.InstancedMesh(
+        new THREE.DodecahedronGeometry(1.0, 1),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96 }),
+        cloudCount
+      );
+      const cloudData = [];
+      const cloudDummy = new THREE.Object3D();
+      for (let i = 0; i < cloudCount; i++) {
+        const angle = (i / cloudCount) * Math.PI * 2 + (i % 5) * 0.25;
+        const r = 6.2 + (i % 8) * 3.2 + Math.sin(i * 2.1) * 1.2;
+        cloudData.push({
+          x: Math.cos(angle) * r,
+          baseRelY: (i % 3) * 0.26,
+          z: Math.sin(angle) * r,
+          sx: 2.0 + (i % 4) * 0.95,
+          sy: 0.55 + (i % 3) * 0.22,
+          sz: (2.0 + (i % 4) * 0.95) * 0.85,
+          phase: i * 0.7,
+          speed: 0.2 + (i % 4) * 0.08,
+        });
+      }
+      scene.add(cloudMesh);
+
+      // Wii Party Shader for mapa.glb
+      const shaderUniforms = {
+        uMap: { value: null },
+        uUvOffset: { value: new THREE.Vector2(0, 0) },
+        uUvRepeat: { value: new THREE.Vector2(1, 1) },
+        uLightDir: { value: new THREE.Vector3(-0.55, 0.78, 0.45).normalize() },
+        uDelight: { value: 0.58 },
+        uPoster: { value: 0.48 },
+        uRim: { value: 0.65 },
+        uSat: { value: 1.32 },
+        uPixel: { value: 0.0 },
+        uOutline: { value: 1.0 },
+      };
+
+      function createWiiPartyMaterial(sourceMap) {
+        const uniforms = THREE.UniformsUtils.clone(shaderUniforms);
+        uniforms.uMap.value = sourceMap;
+        if (sourceMap) {
+          uniforms.uUvOffset.value.copy(sourceMap.offset);
+          uniforms.uUvRepeat.value.copy(sourceMap.repeat);
+        }
+        return new THREE.ShaderMaterial({
+          uniforms,
+          side: THREE.DoubleSide,
+          vertexShader: `
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              vViewDir = normalize(cameraPosition - wp.xyz);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform sampler2D uMap;
+            uniform vec2 uUvOffset;
+            uniform vec2 uUvRepeat;
+            uniform vec3 uLightDir;
+            uniform float uDelight;
+            uniform float uPoster;
+            uniform float uRim;
+            uniform float uSat;
+            uniform float uPixel;
+            uniform float uOutline;
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            vec3 adjustSat(vec3 col, float sat) {
+              float l = dot(col, vec3(0.299, 0.587, 0.114));
+              return mix(vec3(l), col, sat);
+            }
+            void main() {
+              vec2 uv = vUv * uUvRepeat + uUvOffset;
+              if (uPixel > 0.01) {
+                float grid = mix(1024.0, 180.0, uPixel);
+                uv = (floor(uv * grid) + 0.5) / grid;
+              }
+              // Crisp 4K or Retro Pixel texture sampling
+              vec3 albedo = texture2D(uMap, uv).rgb;
+              float lum = dot(albedo, vec3(0.299, 0.587, 0.114));
+              vec3 lifted = pow(max(albedo, 0.001), vec3(mix(1.0, 0.72, uDelight)));
+              albedo = mix(albedo, lifted, smoothstep(0.65, 0.05, lum) * uDelight);
+              float levels = mix(28.0, 9.0, uPoster);
+              albedo = mix(albedo, floor(albedo * levels + 0.5) / levels, uPoster * 0.45);
+              albedo = adjustSat(albedo, uSat) * vec3(1.02, 1.01, 0.97);
+              vec3 N = normalize(vNormalW);
+              vec3 V = normalize(vViewDir);
+              float ndotl = dot(N, normalize(uLightDir));
+              float cel = smoothstep(-0.15, 0.25, ndotl) * 0.26 + smoothstep(0.35, 0.75, ndotl) * 0.12 + 0.74;
+              vec3 lightTint = mix(vec3(0.88, 0.93, 1.02), vec3(1.04, 1.01, 0.94), smoothstep(-0.2, 0.4, ndotl));
+              vec3 col = albedo * cel * lightTint;
+              float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+              col += vec3(1.0, 0.95, 0.8) * fresnel * uRim * 0.42;
+              float edgeInk = smoothstep(0.26, 0.08, max(dot(N, V), 0.0));
+              col = mix(col, vec3(0.24, 0.16, 0.12), edgeInk * uOutline * 0.48);
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `,
+        });
+      }
+
+      const modelRoot = new THREE.Group();
+      scene.add(modelRoot);
+
+      const loader = new GLTFLoader();
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('https://unpkg.com/three@0.174.0/examples/jsm/libs/draco/');
+      loader.setDRACOLoader(draco);
+
+      let loadedModel = null;
+      const customMats = [];
+
+      loader.load(
+        '/models/mapa.glb',
+        (gltf) => {
+          loadedModel = gltf.scene;
+          loadedModel.traverse((obj) => {
+            if (obj.isMesh && obj.material) {
+              const wiiMat = createWiiPartyMaterial(obj.material.map || null);
+              obj.material = wiiMat;
+              customMats.push(wiiMat);
+            }
+          });
+          const box = new THREE.Box3().setFromObject(loadedModel);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const scale = 18 / (Math.max(size.x, size.y, size.z) || 1);
+          loadedModel.scale.setScalar(scale);
+          loadedModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          modelRoot.add(loadedModel);
+          loadingBox.style.display = 'none';
+
+          const fb = new THREE.Box3().setFromObject(modelRoot);
+          const fs = fb.getSize(new THREE.Vector3());
+          const fc = fb.getCenter(new THREE.Vector3());
+          orbit.target.copy(fc);
+          camera.position.set(fc.x, fc.y + fs.y * 0.45, fc.z + Math.max(fs.x, fs.y) * 1.55);
+          orbit.update();
+          restoreLocal();
+        },
+        (xhr) => {
+          if (xhr.total) loadingPct.textContent = `${Math.round((xhr.loaded / xhr.total) * 100)}%`;
+        },
+        (err) => {
+          loadingPct.textContent = `Error: ${err.message || err}`;
+        }
+      );
+
+      // =====================================================================
+      // REAL GAME TILE TEXTURE GENERATOR (Numbers + Icons just like the game!)
+      // =====================================================================
+      const TILE_COLORS = {
+        start: '#64748b',
+        normal: '#2563eb',
+        minigame: '#16a34a',
+        retreat: '#dc2626',
+        boost: '#eab308',
+        gold_dice: '#d97706',
+        double_dice: '#f97316',
+        chaos: '#9333ea',
+        gate: '#be123c',
+        summit: '#f59e0b',
+      };
+
+      function makeRealTileTexture(type, number, value) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 192;
+        canvas.height = 192;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = TILE_COLORS[type] || '#2563eb';
+        ctx.fillRect(0, 0, 192, 192);
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.arc(96, 96, 78, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+
+        if (type === 'normal') {
+          ctx.font = 'bold 80px Fredoka, sans-serif';
+          ctx.fillText(String(number), 96, 98);
+        } else if (type === 'start') {
+          ctx.font = 'bold 46px Fredoka, sans-serif';
+          ctx.fillText('1', 96, 72);
+          ctx.font = 'bold 30px Fredoka, sans-serif';
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('SALIDA', 96, 128);
+        } else if (type === 'summit') {
+          ctx.font = 'bold 62px Fredoka, sans-serif';
+          ctx.fillText('👑', 96, 76);
+          ctx.font = 'bold 34px Fredoka, sans-serif';
+          ctx.fillText('META', 96, 134);
+        } else {
+          if (type === 'retreat') {
+            ctx.font = 'bold 62px Fredoka, sans-serif';
+            ctx.fillText(String(value || -2), 96, 76);
+          } else if (type === 'boost') {
+            ctx.font = 'bold 62px Fredoka, sans-serif';
+            ctx.fillText(`+${Math.abs(value || 2)}`, 96, 76);
+          } else if (type === 'double_dice') {
+            ctx.font = 'bold 54px Fredoka, sans-serif';
+            ctx.fillText('2x🎲', 96, 76);
+          } else if (type === 'gold_dice') {
+            ctx.font = 'bold 54px Fredoka, sans-serif';
+            ctx.fillText('✨🎲', 96, 76);
+          } else if (type === 'gate') {
+            ctx.font = 'bold 52px Fredoka, sans-serif';
+            ctx.fillText('⛩️4+', 96, 76);
+          } else if (type === 'minigame') {
+            ctx.font = 'bold 66px Fredoka, sans-serif';
+            ctx.fillText('★', 96, 76);
+          } else if (type === 'chaos') {
+            ctx.font = 'bold 68px Fredoka, sans-serif';
+            ctx.fillText('?', 96, 76);
+          }
+          ctx.fillStyle = 'rgba(15,23,42,0.75)';
+          ctx.beginPath();
+          ctx.roundRect(62, 124, 68, 34, 14);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 26px Fredoka, sans-serif';
+          ctx.fillText(String(number), 96, 142);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      // =====================================================================
+      // EDITABLE TILES & WATERFALLS STATE
+      // =====================================================================
+      const tiles = []; // { data: { pos, rot, type, value, radius }, mesh }
+      const waterfalls = []; // { data: { pos, rot, w, h }, mesh, ribbon, puffs }
+      const effects = []; // { data: { pos, rot, fxType, scale }, mesh, particles }
+      const tileGroup = new THREE.Group();
+      const wfGroup = new THREE.Group();
+      const fxGroup = new THREE.Group();
+      scene.add(tileGroup);
+      scene.add(wfGroup);
+      scene.add(fxGroup);
+
+      const waterfallUniforms = { uTime: { value: 0 } };
+
+      function createTileObject(data, index) {
+        const g = new THREE.Group();
+        g.position.set(...data.pos);
+        g.userData.editorKind = 'tile';
+
+        const r = data.radius || (data.type === 'start' ? 0.56 : data.type === 'summit' ? 0.42 : 0.24);
+        const rim = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.08, 1.14, 0.08, 24),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
+        );
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.0, 1.0, 0.03, 24),
+          new THREE.MeshBasicMaterial({ map: makeRealTileTexture(data.type, index + 1, data.value) })
+        );
+        cap.position.y = 0.05;
+        g.add(rim);
+        g.add(cap);
+        g.scale.set(r, 1, r);
+
+        tileGroup.add(g);
+        const item = { kind: 'tile', data, mesh: g, cap };
+        g.userData.itemRef = item;
+        return item;
+      }
+
+      function refreshTileTextures() {
+        tiles.forEach((item, idx) => {
+          item.cap.material.map = makeRealTileTexture(item.data.type, idx + 1, item.data.value);
+          item.cap.material.needsUpdate = true;
+          const r = item.data.radius || 0.24;
+          item.mesh.scale.set(r, 1, r);
+        });
+        document.getElementById('tile-count').textContent = String(tiles.length);
+      }
+
+      function createWaterfallObject(data) {
+        const g = new THREE.Group();
+        g.position.set(...data.pos);
+        if (data.rot) {
+          g.rotation.set(
+            THREE.MathUtils.degToRad(data.rot[0] || 0),
+            THREE.MathUtils.degToRad(data.rot[1] || 0),
+            THREE.MathUtils.degToRad(data.rot[2] || 0)
+          );
+        } else {
+          g.rotation.y = THREE.MathUtils.degToRad(data.rotY || 0);
+          data.rot = [0, data.rotY || 0, 0];
+        }
+        g.userData.editorKind = 'wf';
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: waterfallUniforms,
+          vertexShader: `
+            varying vec2 vUv;
+            void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            varying vec2 vUv;
+            float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float noise(vec2 p) {
+              vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y);
+            }
+            void main() {
+              vec2 uv1 = vec2(vUv.x * 6.0, vUv.y * 3.5 + uTime * 2.2);
+              vec2 uv2 = vec2(vUv.x * 11.0 + 1.7, vUv.y * 6.0 + uTime * 3.4);
+              float n = noise(uv1) * 0.65 + noise(uv2) * 0.35;
+              float foam = smoothstep(0.54, 0.82, n);
+              float edgeFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+              float topBottomFade = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+              float splash = smoothstep(0.24, 0.0, vUv.y) * 0.7;
+              vec3 waterCol = mix(vec3(0.42, 0.84, 0.98), vec3(0.96, 0.99, 1.0), clamp(foam + splash, 0.0, 1.0));
+              float alpha = (0.4 + foam * 0.5 + splash * 0.35) * edgeFade * topBottomFade;
+              gl_FragColor = vec4(waterCol, alpha);
+            }
+          `,
+        });
+
+        const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+        ribbon.scale.set(data.w || 0.95, data.h || 2.3, 1);
+        g.add(ribbon);
+
+        const puffs = [];
+        for (let i = 0; i < 5; i++) {
+          const puff = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.14, 0),
+            new THREE.MeshStandardMaterial({ color: 0xeaf9ff, transparent: true, opacity: 0.72, roughness: 0.9 })
+          );
+          puff.position.set((i - 2) * 0.14 * (data.w || 1), -(data.h || 2.3) / 2 + 0.08, 0.1);
+          g.add(puff);
+          puffs.push(puff);
+        }
+
+        wfGroup.add(g);
+        const item = { kind: 'wf', data, mesh: g, ribbon, puffs };
+        g.userData.itemRef = item;
+        return item;
+      }
+
+      // === FLAT LEAF & GREY MIST TEXTURES ===
+      function createFlatLeafTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.translate(64, 64);
+        ctx.rotate(-0.35);
+        ctx.fillStyle = '#5ec944';
+        ctx.beginPath();
+        ctx.moveTo(0, -46);
+        ctx.bezierCurveTo(36, -20, 34, 26, 0, 44);
+        ctx.bezierCurveTo(-34, 26, -36, -20, 0, -46);
+        ctx.closePath();
+        ctx.fill();
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function createMistTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+        g.addColorStop(0, 'rgba(195, 202, 212, 0.72)');
+        g.addColorStop(0.5, 'rgba(175, 184, 196, 0.34)');
+        g.addColorStop(1, 'rgba(160, 170, 182, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+      const leafTexture = createFlatLeafTexture();
+      const mistTexture = createMistTexture();
+
+      // Placeable Animated Particle Emitters: Fire 🔥, Snow ❄️, Flat Leaves 🍃, Grey Mist 🌫️, Desert Shimmer ✨
+      function createEffectObject(data) {
+        const g = new THREE.Group();
+        g.position.set(...data.pos);
+        const rot = data.rot || [0, 0, 0];
+        data.rot = rot;
+        if (typeof data.opacity !== 'number') data.opacity = 0.85;
+        g.rotation.set(
+          THREE.MathUtils.degToRad(rot[0]),
+          THREE.MathUtils.degToRad(rot[1]),
+          THREE.MathUtils.degToRad(rot[2])
+        );
+        const s = data.scale || 1.0;
+        g.scale.setScalar(s);
+        g.userData.editorKind = 'fx';
+
+        const handleColor =
+          data.fxType === 'fire'
+            ? 0xff6b00
+            : data.fxType === 'snow'
+              ? 0xbae6fd
+              : data.fxType === 'heat'
+                ? 0xf59e0b
+                : data.fxType === 'mist'
+                  ? 0x94a3b8
+                  : 0x5ec944;
+        const handle = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 10, 10),
+          new THREE.MeshBasicMaterial({ color: handleColor, transparent: true, opacity: 0.22 })
+        );
+        g.add(handle);
+
+        const particles = [];
+        const isFire = data.fxType === 'fire';
+        const isSnow = data.fxType === 'snow';
+        const isHeat = data.fxType === 'heat';
+        const isMist = data.fxType === 'mist';
+        const count = isFire ? 16 : isSnow ? 26 : isHeat ? 20 : isMist ? 14 : 18;
+
+        for (let i = 0; i < count; i++) {
+          let m;
+          if (isFire) {
+            const col = i % 3 === 0 ? 0xfef08a : i % 2 === 0 ? 0xf97316 : 0xef4444;
+            m = new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.11, 0),
+              new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })
+            );
+          } else if (isSnow) {
+            m = new THREE.Mesh(
+              new THREE.SphereGeometry(0.055, 6, 6),
+              new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 })
+            );
+          } else if (isHeat) {
+            m = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.045, 0),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfef08a : 0xfb923c, transparent: true, opacity: 0.75 })
+            );
+          } else if (isMist) {
+            m = new THREE.Sprite(
+              new THREE.SpriteMaterial({ map: mistTexture, transparent: true, depthWrite: false, opacity: 0.7 })
+            );
+            m.scale.set(1.6, 1.15, 1);
+          } else {
+            m = new THREE.Sprite(
+              new THREE.SpriteMaterial({ map: leafTexture, transparent: true, depthWrite: false, opacity: 0.95 })
+            );
+            m.scale.set(0.22, 0.22, 1);
+          }
+          const seed = {
+            mesh: m,
+            ox: Math.sin(i * 12.7) * 0.5 * (isFire ? 0.45 : 2.6),
+            oz: Math.cos(i * 9.3) * 0.5 * (isFire ? 0.45 : 2.6),
+            phase: i / count,
+            speed: isFire ? 1.4 + (i % 4) * 0.3 : isHeat ? 0.5 + (i % 4) * 0.12 : isMist ? 0.14 + (i % 4) * 0.04 : isSnow ? 0.32 + (i % 5) * 0.08 : 0.24 + (i % 4) * 0.06,
+          };
+          g.add(m);
+          particles.push(seed);
+        }
+
+        fxGroup.add(g);
+        const item = { kind: 'fx', data, mesh: g, particles };
+        g.userData.itemRef = item;
+        return item;
+      }
+
+      // =====================================================================
+      // SELECTION & INSPECTOR PANEL
+      // =====================================================================
+      let editorMode = 'select'; // 'select' | 'tile' | 'wf'
+      let selectedItem = null;
+
+      const inspector = document.getElementById('inspector');
+      const inspTitle = document.getElementById('insp-title');
+      const inspTileFields = document.getElementById('insp-tile-fields');
+      const inspWfFields = document.getElementById('insp-wf-fields');
+      const inspFxFields = document.getElementById('insp-fx-fields');
+
+      function selectItem(item) {
+        selectedItem = item;
+        if (!item) {
+          transformControls.detach();
+          inspector.classList.remove('visible');
+          return;
+        }
+        transformControls.attach(item.mesh);
+        inspector.classList.add('visible');
+
+        const rot = item.data.rot || [0, 0, 0];
+        document.getElementById('insp-rot-x').value = String(rot[0] || 0);
+        document.getElementById('insp-rot-y').value = String(rot[1] || 0);
+        document.getElementById('insp-rot-z').value = String(rot[2] || 0);
+
+        if (item.kind === 'tile') {
+          const idx = tiles.indexOf(item);
+          inspTitle.textContent = `Casilla #${idx + 1}`;
+          inspTileFields.style.display = 'flex';
+          inspWfFields.style.display = 'none';
+          inspFxFields.style.display = 'none';
+          document.getElementById('insp-tile-type').value = item.data.type;
+          document.getElementById('insp-tile-val').value = String(item.data.value || 0);
+          document.getElementById('insp-tile-scale').value = String(item.data.radius || 0.24);
+        } else if (item.kind === 'wf') {
+          const idx = waterfalls.indexOf(item);
+          inspTitle.textContent = `Cascada #${idx + 1}`;
+          inspTileFields.style.display = 'none';
+          inspWfFields.style.display = 'flex';
+          inspFxFields.style.display = 'none';
+          document.getElementById('insp-wf-w').value = String(item.data.w || 0.95);
+          document.getElementById('insp-wf-h').value = String(item.data.h || 2.3);
+        } else {
+          const label =
+            item.data.fxType === 'fire'
+              ? '🔥 Fuego'
+              : item.data.fxType === 'snow'
+                ? '❄️ Nieve'
+                : item.data.fxType === 'heat'
+                  ? '☀️ Ola de Calor'
+                  : '🌫️ Niebla Gris';
+          inspTitle.textContent = label;
+          inspTileFields.style.display = 'none';
+          inspWfFields.style.display = 'none';
+          inspFxFields.style.display = 'flex';
+          document.getElementById('insp-fx-scale').value = String(item.data.scale || 1.0);
+          document.getElementById('insp-fx-opacity').value = String(item.data.opacity ?? 0.72);
+        }
+      }
+
+      function setMode(next) {
+        editorMode = next;
+        document.getElementById('btn-mode-select').classList.toggle('active', next === 'select');
+        document.getElementById('btn-mode-tile').classList.toggle('active', next === 'tile');
+        document.getElementById('btn-mode-wf').classList.toggle('active', next === 'wf');
+        document.getElementById('btn-mode-fire').classList.toggle('active', next === 'fire');
+        document.getElementById('btn-mode-snow').classList.toggle('active', next === 'snow');
+        document.getElementById('btn-mode-leaves').classList.toggle('active', next === 'leaves');
+        document.getElementById('btn-mode-mist').classList.toggle('active', next === 'mist');
+        document.getElementById('btn-mode-heat').classList.toggle('active', next === 'heat');
+        if (next !== 'select') selectItem(null);
+        statusBar.textContent =
+          next === 'select'
+            ? 'Seleccionar: haz clic en una casilla, cascada o partícula para mover/rotar en 3 ejes'
+            : `Modo añadir (${next}): haz clic en el mapa para colocarlo`;
+      }
+
+      document.getElementById('btn-mode-select').addEventListener('click', () => setMode('select'));
+      document.getElementById('btn-mode-tile').addEventListener('click', () => setMode('tile'));
+      document.getElementById('btn-mode-wf').addEventListener('click', () => setMode('wf'));
+      document.getElementById('btn-mode-fire').addEventListener('click', () => setMode('fire'));
+      document.getElementById('btn-mode-snow').addEventListener('click', () => setMode('snow'));
+      document.getElementById('btn-mode-leaves').addEventListener('click', () => setMode('leaves'));
+      document.getElementById('btn-mode-mist').addEventListener('click', () => setMode('mist'));
+      document.getElementById('btn-mode-heat').addEventListener('click', () => setMode('heat'));
+      document.getElementById('insp-close').addEventListener('click', () => selectItem(null));
+
+      // Gizmo Translate vs Rotate toggle
+      document.getElementById('gizmo-translate').addEventListener('click', () => {
+        transformControls.setMode('translate');
+        document.getElementById('gizmo-translate').classList.add('active');
+        document.getElementById('gizmo-rotate').classList.remove('active');
+      });
+      document.getElementById('gizmo-rotate').addEventListener('click', () => {
+        transformControls.setMode('rotate');
+        document.getElementById('gizmo-rotate').classList.add('active');
+        document.getElementById('gizmo-translate').classList.remove('active');
+      });
+
+      // 3-Axis Rotation Sliders (X, Y, Z) for ANY selected element!
+      function updateSelectedRot() {
+        if (!selectedItem) return;
+        const rx = Number(document.getElementById('insp-rot-x').value);
+        const ry = Number(document.getElementById('insp-rot-y').value);
+        const rz = Number(document.getElementById('insp-rot-z').value);
+        selectedItem.data.rot = [rx, ry, rz];
+        selectedItem.mesh.rotation.set(
+          THREE.MathUtils.degToRad(rx),
+          THREE.MathUtils.degToRad(ry),
+          THREE.MathUtils.degToRad(rz)
+        );
+        saveLocal();
+      }
+      ['insp-rot-x', 'insp-rot-y', 'insp-rot-z'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateSelectedRot);
+      });
+
+      // Fine nudge buttons (X/Y/Z +/- 0.1)
+      function nudge(dx, dy, dz) {
+        if (!selectedItem) return;
+        selectedItem.mesh.position.x += dx;
+        selectedItem.mesh.position.y += dy;
+        selectedItem.mesh.position.z += dz;
+        const p = selectedItem.mesh.position;
+        selectedItem.data.pos = [Number(p.x.toFixed(2)), Number(p.y.toFixed(2)), Number(p.z.toFixed(2))];
+        saveLocal();
+      }
+      document.getElementById('nudge-xm').addEventListener('click', () => nudge(-0.1, 0, 0));
+      document.getElementById('nudge-xp').addEventListener('click', () => nudge(0.1, 0, 0));
+      document.getElementById('nudge-ym').addEventListener('click', () => nudge(0, -0.08, 0));
+      document.getElementById('nudge-yp').addEventListener('click', () => nudge(0, 0.08, 0));
+      document.getElementById('nudge-zm').addEventListener('click', () => nudge(0, 0, -0.1));
+      document.getElementById('nudge-zp').addEventListener('click', () => nudge(0, 0, 0.1));
+
+      // Tile Inspector bindings
+      document.getElementById('insp-tile-type').addEventListener('change', (e) => {
+        if (!selectedItem || selectedItem.kind !== 'tile') return;
+        selectedItem.data.type = e.target.value;
+        refreshTileTextures();
+        saveLocal();
+      });
+      document.getElementById('insp-tile-val').addEventListener('change', (e) => {
+        if (!selectedItem || selectedItem.kind !== 'tile') return;
+        selectedItem.data.value = Number(e.target.value);
+        refreshTileTextures();
+        saveLocal();
+      });
+      document.getElementById('insp-tile-scale').addEventListener('input', (e) => {
+        if (!selectedItem || selectedItem.kind !== 'tile') return;
+        selectedItem.data.radius = Number(e.target.value);
+        refreshTileTextures();
+        saveLocal();
+      });
+
+      // Waterfall Inspector bindings
+      function updateSelectedWf() {
+        if (!selectedItem || selectedItem.kind !== 'wf') return;
+        const w = Number(document.getElementById('insp-wf-w').value);
+        const h = Number(document.getElementById('insp-wf-h').value);
+        selectedItem.data.w = w;
+        selectedItem.data.h = h;
+        selectedItem.ribbon.scale.set(w, h, 1);
+        selectedItem.puffs.forEach((pf, i) => {
+          pf.position.set((i - 2) * 0.14 * w, -h / 2 + 0.08, 0.1);
+        });
+        saveLocal();
+      }
+      ['insp-wf-w', 'insp-wf-h'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateSelectedWf);
+      });
+
+      document.getElementById('insp-fx-scale').addEventListener('input', (e) => {
+        if (!selectedItem || selectedItem.kind !== 'fx') return;
+        const s = Number(e.target.value);
+        selectedItem.data.scale = s;
+        selectedItem.mesh.scale.setScalar(s);
+        saveLocal();
+      });
+
+      document.getElementById('insp-fx-opacity').addEventListener('input', (e) => {
+        if (!selectedItem || selectedItem.kind !== 'fx') return;
+        selectedItem.data.opacity = Number(e.target.value);
+        saveLocal();
+      });
+
+      document.getElementById('insp-delete').addEventListener('click', () => {
+        if (!selectedItem) return;
+        const target = selectedItem;
+        selectItem(null);
+        if (target.kind === 'tile') {
+          const idx = tiles.indexOf(target);
+          if (idx >= 0) tiles.splice(idx, 1);
+          tileGroup.remove(target.mesh);
+          refreshTileTextures();
+        } else if (target.kind === 'wf') {
+          const idx = waterfalls.indexOf(target);
+          if (idx >= 0) waterfalls.splice(idx, 1);
+          wfGroup.remove(target.mesh);
+        } else {
+          const idx = effects.indexOf(target);
+          if (idx >= 0) effects.splice(idx, 1);
+          fxGroup.remove(target.mesh);
+        }
+        saveLocal();
+      });
+
+      // LocalStorage Auto-Save
+      function saveLocal() {
+        const payload = {
+          cloudY: cloudHeightOffset,
+          tiles: tiles.map((t) => t.data),
+          waterfalls: waterfalls.map((w) => w.data),
+          effects: effects.map((f) => f.data),
+        };
+        localStorage.setItem('cumbre_editor_v1', JSON.stringify(payload));
+      }
+
+      const DEFAULT_WATERFALLS = [
+        { pos: [-5.1, 1.12, 2.95], rot: [0, -24, 0], w: 0.45, h: 1.7 },
+        { pos: [2.73, 0.98, 7.14], rot: [2, 0, 0], w: 0.5, h: 2 },
+        { pos: [1.69, 2.02, 4.84], rot: [85, -4, -35], w: 0.95, h: 2.3 },
+        { pos: [-3.98, 1.95, 1.93], rot: [99, 7, 93], w: 1.2, h: 3 },
+        { pos: [-0.61, 2.04, 0.48], rot: [0, 5, 0], w: 0.95, h: 2.3 },
+        { pos: [-0.53, 3.06, -0.49], rot: [-86, 2, 161], w: 0.95, h: 2.3 },
+        { pos: [-0.24, 3.66, -1.54], rot: [0, 45, 0], w: 0.6, h: 1.4 },
+        { pos: [-1.78, 4.47, -4.39], rot: [0, -26, 0], w: 0.95, h: 2.3 },
+        { pos: [-1.81, 4.12, -4.35], rot: [0, -45, 0], w: 0.95, h: 2.3 },
+        { pos: [-1.82, 3.81, -4.37], rot: [0, -47, 0], w: 0.95, h: 2.3 },
+        { pos: [-1.7, 4.15, -4.3], rot: [0, -7, 0], w: 0.95, h: 2.3 },
+        { pos: [-1.69, 6.21, -4.69], rot: [0, -33, 0], w: 0.65, h: 1.7 },
+        { pos: [2.35, 6.1, -4.53], rot: [0, 53, 0], w: 0.75, h: 1.2 },
+        { pos: [1.83, 7.14, -5.62], rot: [90, 8, 41], w: 0.8, h: 1.7 },
+        { pos: [1.37, 7.07, -5.23], rot: [-93, -2, -139], w: 0.95, h: 2.3 },
+      ];
+
+      const DEFAULT_EFFECTS = [
+        { pos: [2.5, 3.4, 5.03], rot: [0, 0, 0], fxType: 'leaves', scale: 1 },
+        { pos: [0.18, 8.06, -7.68], rot: [0, 0, 0], fxType: 'snow', scale: 1 },
+        { pos: [-0.96, 6.83, -4.57], rot: [0, 0, 0], fxType: 'snow', scale: 1 },
+        { pos: [1.59, 6.58, -5.04], rot: [0, 0, 0], fxType: 'snow', scale: 1 },
+        { pos: [2.76, 6.23, -3.35], rot: [70, -180, -20], fxType: 'fire', scale: 0.7 },
+        { pos: [-4.25, 2.14, -0.57], rot: [0, 0, 0], fxType: 'leaves', scale: 1 },
+      ];
+
+      function restoreLocal() {
+        try {
+          const raw = localStorage.getItem('cumbre_editor_v1');
+          const saved = raw ? JSON.parse(raw) : {};
+          cloudHeightOffset = typeof saved.cloudY === 'number' ? saved.cloudY : -0.5;
+          document.getElementById('sl-clouds').value = String(cloudHeightOffset);
+          document.getElementById('val-clouds').textContent = cloudHeightOffset.toFixed(1);
+          cloudFloor.position.y = cloudHeightOffset - 0.55;
+
+          const wfs = saved.waterfalls?.length ? saved.waterfalls : DEFAULT_WATERFALLS.map((w) => ({ ...w, pos: [...w.pos], rot: [...w.rot] }));
+          const fxs = saved.effects?.length ? saved.effects : DEFAULT_EFFECTS.map((f) => ({ ...f, pos: [...f.pos], rot: [...f.rot] }));
+
+          (saved.tiles || []).forEach((td, i) => tiles.push(createTileObject(td, i)));
+          wfs.forEach((wd) => waterfalls.push(createWaterfallObject(wd)));
+          fxs.forEach((fd) => effects.push(createEffectObject(fd)));
+          refreshTileTextures();
+        } catch {
+          DEFAULT_WATERFALLS.forEach((wd) => waterfalls.push(createWaterfallObject({ ...wd, pos: [...wd.pos], rot: [...wd.rot] })));
+          DEFAULT_EFFECTS.forEach((fd) => effects.push(createEffectObject({ ...fd, pos: [...fd.pos], rot: [...fd.rot] })));
+        }
+      }
+
+      // Raycasting clicks
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        downPos = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (e.button !== 0 || !loadedModel) return;
+        // Ignore drags (OrbitControls / TransformControls)
+        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        if (editorMode === 'select') {
+          const pickables = [...tileGroup.children, ...wfGroup.children, ...fxGroup.children];
+          const hits = raycaster.intersectObjects(pickables, true);
+          if (hits.length > 0) {
+            let obj = hits[0].object;
+            while (obj && !obj.userData.itemRef) obj = obj.parent;
+            if (obj?.userData.itemRef) {
+              selectItem(obj.userData.itemRef);
+              return;
+            }
+          }
+          selectItem(null);
+          return;
+        }
+
+        const hits = raycaster.intersectObject(modelRoot, true);
+        if (hits.length === 0) return;
+        const pt = hits[0].point;
+
+        if (editorMode === 'tile') {
+          const isStart = tiles.length === 0;
+          const type = isStart ? 'start' : document.getElementById('tile-type').value;
+          const data = {
+            pos: [Number(pt.x.toFixed(2)), Number((pt.y + 0.05).toFixed(2)), Number(pt.z.toFixed(2))],
+            rot: [0, 0, 0],
+            type,
+            value: type === 'retreat' ? -2 : type === 'boost' ? 2 : type === 'gate' ? 4 : 0,
+            radius: isStart ? 0.56 : type === 'summit' ? 0.42 : 0.24,
+          };
+          const item = createTileObject(data, tiles.length);
+          tiles.push(item);
+          refreshTileTextures();
+          selectItem(item);
+          saveLocal();
+        } else if (editorMode === 'wf') {
+          const n = hits[0].face
+            ? hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld).normalize()
+            : new THREE.Vector3(0, 0, 1);
+          const rotY = Math.round(THREE.MathUtils.radToDeg(Math.atan2(n.x, n.z)));
+          const data = {
+            pos: [Number((pt.x + n.x * 0.08).toFixed(2)), Number(pt.y.toFixed(2)), Number((pt.z + n.z * 0.08).toFixed(2))],
+            rot: [0, rotY, 0],
+            w: 0.95,
+            h: 2.3,
+          };
+          const item = createWaterfallObject(data);
+          waterfalls.push(item);
+          selectItem(item);
+          saveLocal();
+        } else if (editorMode === 'fire' || editorMode === 'snow' || editorMode === 'leaves' || editorMode === 'mist' || editorMode === 'heat') {
+          const data = {
+            pos: [Number(pt.x.toFixed(2)), Number((pt.y + (editorMode === 'fire' ? 0.2 : 1.0)).toFixed(2)), Number(pt.z.toFixed(2))],
+            rot: [0, 0, 0],
+            fxType: editorMode,
+            scale: 1.0,
+            opacity: 0.72,
+          };
+          const item = createEffectObject(data);
+          effects.push(item);
+          selectItem(item);
+          saveLocal();
+        }
+      });
+
+      // Shader & Cloud sliders
+      function syncUniforms() {
+        const delight = Number(document.getElementById('sl-delight').value) / 100;
+        const poster = Number(document.getElementById('sl-poster').value) / 100;
+        const rim = Number(document.getElementById('sl-rim').value) / 100;
+        const sat = Number(document.getElementById('sl-sat').value) / 100;
+        const pixel = Number(document.getElementById('sl-pixel').value) / 100;
+        customMats.forEach((m) => {
+          m.uniforms.uDelight.value = delight;
+          m.uniforms.uPoster.value = poster;
+          m.uniforms.uRim.value = rim;
+          m.uniforms.uSat.value = sat;
+          m.uniforms.uPixel.value = pixel;
+        });
+      }
+      ['sl-delight', 'sl-poster', 'sl-rim', 'sl-sat', 'sl-pixel'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', syncUniforms);
+      });
+
+      const slClouds = document.getElementById('sl-clouds');
+      const valClouds = document.getElementById('val-clouds');
+      slClouds.addEventListener('input', () => {
+        cloudHeightOffset = Number(slClouds.value);
+        valClouds.textContent = cloudHeightOffset.toFixed(1);
+        cloudFloor.position.y = cloudHeightOffset - 0.55;
+        saveLocal();
+      });
+
+      let outlineOn = true;
+      const btnOutline = document.getElementById('btn-outline');
+      btnOutline.addEventListener('click', () => {
+        outlineOn = !outlineOn;
+        btnOutline.classList.toggle('active', outlineOn);
+        btnOutline.textContent = `Contorno: ${outlineOn ? 'ON' : 'OFF'}`;
+        customMats.forEach((m) => (m.uniforms.uOutline.value = outlineOn ? 1.0 : 0.0));
+      });
+
+      document.getElementById('btn-rot-y').addEventListener('click', () => (modelRoot.rotation.y += Math.PI / 2));
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        const fb = new THREE.Box3().setFromObject(modelRoot);
+        const fs = fb.getSize(new THREE.Vector3());
+        const fc = fb.getCenter(new THREE.Vector3());
+        orbit.target.copy(fc);
+        camera.position.set(fc.x, fc.y + fs.y * 0.45, fc.z + Math.max(fs.x, fs.y) * 1.55);
+        orbit.update();
+      });
+
+      document.getElementById('btn-copy').addEventListener('click', async () => {
+        const payload = {
+          cloudY: cloudHeightOffset,
+          shader: {
+            delight: Number(document.getElementById('sl-delight').value) / 100,
+            poster: Number(document.getElementById('sl-poster').value) / 100,
+            rim: Number(document.getElementById('sl-rim').value) / 100,
+            sat: Number(document.getElementById('sl-sat').value) / 100,
+            pixel: Number(document.getElementById('sl-pixel').value) / 100,
+            outline: outlineOn ? 1 : 0,
+          },
+          tiles: tiles.map((t) => t.data),
+          waterfalls: waterfalls.map((w) => w.data),
+          effects: effects.map((f) => f.data),
+        };
+        await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+        statusBar.textContent = `¡Copiados ${tiles.length} casillas, ${waterfalls.length} cascadas y ${effects.length} efectos!`;
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        waterfallUniforms.uTime.value = t;
+        waterfalls.forEach((w) => {
+          const baseY = -(w.data.h || 2.3) / 2 + 0.08;
+          w.puffs.forEach((pf, idx) => {
+            const cyc = (t * 2.2 + idx * 0.37) % 1;
+            pf.position.y = baseY + Math.sin(cyc * Math.PI) * 0.2;
+            pf.scale.setScalar(0.65 + Math.sin(cyc * Math.PI) * 0.7);
+          });
+        });
+        // Animate 3D Fire 🔥, 3D Snow ❄️, Desert Shimmer ✨, and Cartoon Leaves 🍃
+        effects.forEach((fx) => {
+          const kind = fx.data.fxType;
+          const op = fx.data.opacity ?? 0.85;
+          fx.particles.forEach((p) => {
+            const cyc = (t * p.speed + p.phase) % 1;
+            if (kind === 'fire') {
+              p.mesh.position.set(
+                p.ox * (1 - cyc * 0.5) + Math.sin(t * 7 + p.phase * 12) * 0.08,
+                cyc * 1.15,
+                p.oz * (1 - cyc * 0.5)
+              );
+              const sc = Math.sin(cyc * Math.PI) * 1.15;
+              p.mesh.scale.setScalar(Math.max(0.01, sc));
+              p.mesh.material.opacity = op;
+            } else if (kind === 'snow') {
+              p.mesh.position.set(
+                p.ox + Math.sin(t * 1.8 + p.phase * 10) * 0.35,
+                1.4 - cyc * 2.8,
+                p.oz + Math.cos(t * 1.5 + p.phase * 10) * 0.35
+              );
+              p.mesh.material.opacity = op;
+            } else if (kind === 'heat') {
+              p.mesh.position.set(
+                p.ox + Math.sin(t * 3.0 + p.phase * 12) * 0.25,
+                -0.2 + cyc * 1.8,
+                p.oz + Math.cos(t * 2.5 + p.phase * 10) * 0.25
+              );
+              const sc = Math.sin(cyc * Math.PI) * 1.1;
+              p.mesh.scale.setScalar(Math.max(0.01, sc));
+              p.mesh.rotation.y = t * 4;
+              p.mesh.material.opacity = Math.sin(cyc * Math.PI) * op;
+            } else if (kind === 'mist') {
+              p.mesh.position.set(
+                p.ox + Math.sin(t * 0.8 + p.phase * 9) * 0.65,
+                Math.sin(t * 0.6 + p.phase * 6) * 0.22,
+                p.oz + Math.cos(t * 0.7 + p.phase * 9) * 0.55
+              );
+              const pulse = 1.25 + Math.sin(cyc * Math.PI) * 0.65;
+              p.mesh.scale.set(pulse * 1.35, pulse * 0.95, 1);
+              p.mesh.material.opacity = Math.sin(cyc * Math.PI) * op * 0.75;
+            } else {
+              // Flat Leaves fluttering gently down
+              p.mesh.position.set(
+                p.ox + Math.sin(t * 2.1 + p.phase * 9) * 0.6,
+                1.4 - cyc * 2.6,
+                p.oz + Math.cos(t * 1.8 + p.phase * 9) * 0.45
+              );
+              p.mesh.material.rotation = Math.sin(t * 3.0 + p.phase * 8) * 0.85;
+              p.mesh.material.opacity = Math.sin(cyc * Math.PI) * op;
+            }
+          });
+        });
+        for (let i = 0; i < cloudCount; i++) {
+          const c = cloudData[i];
+          cloudDummy.position.set(
+            c.x + Math.sin(t * 0.14 + c.phase) * 0.3,
+            cloudHeightOffset + c.baseRelY + Math.sin(t * c.speed + c.phase) * 0.14,
+            c.z
+          );
+          cloudDummy.scale.set(c.sx, c.sy, c.sz);
+          cloudDummy.updateMatrix();
+          cloudMesh.setMatrixAt(i, cloudDummy.matrix);
+        }
+        cloudMesh.instanceMatrix.needsUpdate = true;
+        orbit.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    </script>
+  </body>
+</html>

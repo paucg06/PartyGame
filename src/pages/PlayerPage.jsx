@@ -1,0 +1,893 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, Dices, CheckCircle2, ArrowLeft, Flame, Sparkles, Trophy, X } from 'lucide-react';
+import { getSocket } from '../utils/socket.js';
+import { cropImageFileToSquareDataUrl } from '../utils/imageCrop.js';
+import { PLAYER_COLORS, TOTAL_TILES } from '../../shared/boardData.js';
+import AvatarCircle from '../components/AvatarCircle.jsx';
+
+const KAHOOT_BTNS = [
+  { label: 'A', bg: '#ef4444', shadow: '#b91c1c' },
+  { label: 'B', bg: '#3b82f6', shadow: '#1d4ed8' },
+  { label: 'C', bg: '#eab308', shadow: '#a16207' },
+  { label: 'D', bg: '#22c55e', shadow: '#15803d' },
+  { label: 'E', bg: '#a855f7', shadow: '#7e22ce' },
+  { label: 'F', bg: '#f97316', shadow: '#c2410c' },
+];
+
+// Translucent Face Alignment Guide SVG (head oval + eye dots + mouth guide)
+function FaceAlignmentOverlay({ strong = false }) {
+  const strokeAlpha = strong ? 0.95 : 0.85;
+  return (
+    <svg
+      viewBox="0 0 120 120"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+      }}
+    >
+      <ellipse
+        cx="60"
+        cy="58"
+        rx="36"
+        ry="44"
+        fill="none"
+        stroke={`rgba(255,255,255,${strokeAlpha})`}
+        strokeWidth={strong ? 3 : 2.2}
+        strokeDasharray="6 4"
+      />
+      {/* Eye alignment markers */}
+      <circle cx="45" cy="49" r={strong ? 4.5 : 3.5} fill={`rgba(255,255,255,${strokeAlpha})`} />
+      <circle cx="75" cy="49" r={strong ? 4.5 : 3.5} fill={`rgba(255,255,255,${strokeAlpha})`} />
+      <line
+        x1="28"
+        y1="49"
+        x2="92"
+        y2="49"
+        stroke="rgba(255,255,255,0.55)"
+        strokeWidth="1.2"
+        strokeDasharray="3 3"
+      />
+      {/* Mouth guide */}
+      <path
+        d="M 46 74 Q 60 85 74 74"
+        fill="none"
+        stroke={`rgba(255,255,255,${strokeAlpha})`}
+        strokeWidth={strong ? 3 : 2.2}
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+// Live Front-Camera Viewfinder Modal with Face Guide WHILE taking the selfie!
+function LiveCameraModal({ color, onCapture, onClose, onFallbackFile }) {
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const [camError, setCamError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function startCam() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCamError('Tu navegador requiere HTTPS para cámara en vivo. Usa el botón de abajo para abrir la cámara del móvil.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 512 }, height: { ideal: 512 } },
+          audio: false,
+        });
+        if (!active) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+      } catch {
+        if (active) {
+          setCamError('No se pudo abrir la cámara en directo (permiso o HTTP local). Puedes usar la cámara nativa del móvil.');
+        }
+      }
+    }
+    startCam();
+    return () => {
+      active = false;
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((tr) => tr.stop());
+      }
+    };
+  }, []);
+
+  const handleSnap = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return;
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const minSide = Math.min(video.videoWidth, video.videoHeight);
+    const sx = (video.videoWidth - minSide) / 2;
+    const sy = (video.videoHeight - minSide) / 2;
+    // Mirror horizontally to match front-camera preview
+    ctx.translate(size, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, sx, sy, minSide, minSide, 0, 0, size, size);
+    onCapture(canvas.toDataURL('image/jpeg', 0.85));
+  };
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 60,
+        background: 'rgba(15, 23, 42, 0.94)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+        gap: 18,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: 'min(360px, 92vw)' }}>
+        <span className="font-display" style={{ color: '#fff', fontSize: 20, fontWeight: 700 }}>
+          Encuadra tus ojos y boca
+        </span>
+        <button
+          type="button"
+          className="party-btn btn-dark"
+          style={{ padding: 8, borderRadius: '50%' }}
+          onClick={onClose}
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      {camError ? (
+        <div
+          className="glass-panel"
+          style={{
+            width: 'min(360px, 92vw)',
+            padding: 20,
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          }}
+        >
+          <p style={{ fontSize: 14, fontWeight: 700, color: '#334155' }}>{camError}</p>
+          <button
+            type="button"
+            className="party-btn btn-sky"
+            style={{ width: '100%', padding: '14px', fontSize: 16 }}
+            onClick={onFallbackFile}
+          >
+            <Camera size={20} /> Abrir cámara del móvil
+          </button>
+        </div>
+      ) : (
+        <>
+          <div
+            style={{
+              width: 'min(300px, 80vw)',
+              height: 'min(300px, 80vw)',
+              borderRadius: '50%',
+              overflow: 'hidden',
+              border: `5px solid ${color}`,
+              position: 'relative',
+              background: '#000',
+              boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
+            }}
+          >
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                transform: 'scaleX(-1)',
+              }}
+            />
+            <FaceAlignmentOverlay strong />
+          </div>
+
+          <button
+            type="button"
+            className="party-btn btn-emerald"
+            style={{ width: 'min(300px, 80vw)', padding: '16px', fontSize: 20 }}
+            onClick={handleSnap}
+          >
+            <Camera size={24} /> ¡HACER FOTO!
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function PlayerPage({ initialCode = '', onBackHome }) {
+  const [code, setCode] = useState(initialCode.toUpperCase());
+  const [name, setName] = useState('');
+  const [color, setColor] = useState(PLAYER_COLORS[0].hex);
+  const [takenColors, setTakenColors] = useState([]);
+  const [avatar, setAvatar] = useState(null);
+  const [showLiveCam, setShowLiveCam] = useState(false);
+  const [error, setError] = useState('');
+  const [joining, setJoining] = useState(false);
+
+  const [player, setPlayer] = useState(null);
+  const [roomState, setRoomState] = useState(null);
+  const [myVote, setMyVote] = useState(null);
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onRoomState = (next) => setRoomState(next);
+    const onTakenColors = ({ code: roomCode, takenColors: list }) => {
+      if (roomCode === code.trim().toUpperCase()) {
+        setTakenColors(list || []);
+      }
+    };
+    socket.on('room:state', onRoomState);
+    socket.on('room:taken-colors', onTakenColors);
+    return () => {
+      socket.off('room:state', onRoomState);
+      socket.off('room:taken-colors', onTakenColors);
+    };
+  }, [code]);
+
+  // Peek room taken colors as soon as a 4-char code is entered (or via QR!)
+  useEffect(() => {
+    const clean = code.trim().toUpperCase();
+    if (clean.length < 4 || player) return;
+    getSocket().emit('room:peek', { code: clean }, (res) => {
+      if (res?.ok) setTakenColors(res.takenColors || []);
+      else setTakenColors([]);
+    });
+  }, [code, player]);
+
+  // Auto-switch to first free color if current color gets taken!
+  useEffect(() => {
+    if (takenColors.includes(color)) {
+      const free = PLAYER_COLORS.find((c) => !takenColors.includes(c.hex));
+      if (free) setColor(free.hex);
+    }
+  }, [takenColors, color]);
+
+  useEffect(() => {
+    if (roomState?.phase === 'MINIGAME_VOTE') setMyVote(null);
+  }, [roomState?.minigame?.id, roomState?.phase]);
+
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const cropped = await cropImageFileToSquareDataUrl(file, 256);
+      setAvatar(cropped);
+    } catch {
+      setError('No se pudo procesar la foto. Intenta con otra.');
+    }
+  };
+
+  const handleJoin = (e) => {
+    e.preventDefault();
+    setError('');
+    const cleanCode = code.trim().toUpperCase();
+    if (cleanCode.length < 4) {
+      setError('Introduce el código de 4 caracteres de la pantalla.');
+      return;
+    }
+    if (!name.trim()) {
+      setError('Escribe tu nombre para entrar.');
+      return;
+    }
+    if (takenColors.includes(color)) {
+      setError('Ese color ya está cogido. Elige otro color disponible.');
+      return;
+    }
+
+    setJoining(true);
+    const socket = getSocket();
+    const savedId = sessionStorage.getItem(`cumbre_pid_${cleanCode}`) || undefined;
+
+    socket.emit(
+      'player:join',
+      {
+        code: cleanCode,
+        playerId: savedId,
+        name: name.trim(),
+        color,
+        avatar,
+      },
+      (res) => {
+        setJoining(false);
+        if (res?.error) {
+          setError(res.error);
+          return;
+        }
+        if (res?.ok) {
+          sessionStorage.setItem(`cumbre_pid_${cleanCode}`, res.player.id);
+          setPlayer(res.player);
+          setRoomState(res.state);
+        }
+      }
+    );
+  };
+
+  const me = useMemo(() => {
+    if (!player || !roomState) return player;
+    return roomState.players.find((p) => p.id === player.id) || player;
+  }, [player, roomState]);
+
+  const activePlayer = roomState?.players?.[roomState.currentPlayerIndex];
+  const isMyTurn = Boolean(me && activePlayer && me.id === activePlayer.id);
+
+  useEffect(() => {
+    if (isMyTurn && roomState?.phase === 'TURN_READY' && navigator.vibrate) {
+      navigator.vibrate([120, 60, 120]);
+    }
+  }, [isMyTurn, roomState?.phase]);
+
+  const handleRoll = () => {
+    if (!roomState || !me) return;
+    if (navigator.vibrate) navigator.vibrate(80);
+    getSocket().emit('player:roll', { code: roomState.code, playerId: me.id });
+  };
+
+  const handleVote = (idx) => {
+    if (!roomState || !me || myVote !== null) return;
+    setMyVote(idx);
+    if (navigator.vibrate) navigator.vibrate(50);
+    getSocket().emit('player:vote', {
+      code: roomState.code,
+      playerId: me.id,
+      optionIndex: idx,
+    });
+  };
+
+  const sendReaction = (emoji) => {
+    if (!roomState || !me) return;
+    getSocket().emit('player:reaction', {
+      code: roomState.code,
+      playerName: me.name,
+      color: me.color,
+      emoji,
+    });
+  };
+
+  // JOIN FORM SCREEN
+  if (!player || !roomState) {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100dvh',
+          overflowY: 'auto',
+          background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
+          padding: '16px 14px 32px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+        }}
+      >
+        {showLiveCam && (
+          <LiveCameraModal
+            color={color}
+            onCapture={(dataUrl) => {
+              setAvatar(dataUrl);
+              setShowLiveCam(false);
+            }}
+            onClose={() => setShowLiveCam(false)}
+            onFallbackFile={() => {
+              setShowLiveCam(false);
+              fileInputRef.current?.click();
+            }}
+          />
+        )}
+
+        <div style={{ width: 'min(440px, 100%)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <button
+            className="party-btn btn-dark"
+            style={{ alignSelf: 'flex-start', padding: '8px 14px', fontSize: 14 }}
+            onClick={onBackHome}
+          >
+            <ArrowLeft size={16} /> Volver
+          </button>
+
+          <form
+            onSubmit={handleJoin}
+            className="glass-panel animate-pop"
+            style={{
+              padding: '22px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}
+          >
+            <div style={{ textAlign: 'center' }}>
+              <h1 style={{ fontSize: 26, color: '#0f172a' }}>Únete a la Cumbre</h1>
+              <p style={{ fontSize: 13, fontWeight: 700, color: '#64748b', marginTop: 3 }}>
+                Hazte un selfie centrando ojos y boca en la guía
+              </p>
+            </div>
+
+            {/* Selfie Preview (cute light-tinted smiling face by default) + Single "Hacer Selfie" Button */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="user"
+                onChange={handlePhotoChange}
+                style={{ display: 'none' }}
+              />
+              <div
+                style={{
+                  width: 124,
+                  height: 124,
+                  borderRadius: '50%',
+                  border: `4px solid ${color}`,
+                  background: `color-mix(in srgb, ${color} 22%, #ffffff)`,
+                  overflow: 'hidden',
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 10px 24px rgba(15,23,42,0.16)',
+                }}
+              >
+                {avatar ? (
+                  <img
+                    src={avatar}
+                    alt="Tu selfie"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%' }}>
+                    <circle cx="34" cy="68" r="10" fill={color} opacity="0.28" />
+                    <circle cx="86" cy="68" r="10" fill={color} opacity="0.28" />
+                    <circle cx="44" cy="52" r="7" fill="#1e293b" />
+                    <circle cx="76" cy="52" r="7" fill="#1e293b" />
+                    <circle cx="46" cy="49" r="2.5" fill="#ffffff" />
+                    <circle cx="78" cy="49" r="2.5" fill="#ffffff" />
+                    <path
+                      d="M 45 72 Q 60 85 75 72"
+                      fill="none"
+                      stroke="#1e293b"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )}
+              </div>
+              <button
+                type="button"
+                className="party-btn btn-sky"
+                onClick={() => setShowLiveCam(true)}
+                style={{ padding: '10px 20px', fontSize: 15 }}
+              >
+                <Camera size={18} /> {avatar ? 'Repetir Selfie' : 'Hacer Selfie'}
+              </button>
+            </div>
+
+            {/* Room Code & Name */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 10 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#475569', marginBottom: 4 }}>
+                  CÓDIGO
+                </label>
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 6))}
+                  placeholder="A7K2"
+                  className="font-display"
+                  style={{
+                    width: '100%',
+                    padding: '11px 10px',
+                    fontSize: 20,
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    textAlign: 'center',
+                    borderRadius: 14,
+                    border: '2px solid #cbd5e1',
+                    outline: 'none',
+                    textTransform: 'uppercase',
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#475569', marginBottom: 4 }}>
+                  TU NOMBRE
+                </label>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value.slice(0, 16))}
+                  placeholder="Ej. Pepe"
+                  style={{
+                    width: '100%',
+                    padding: '11px 12px',
+                    fontSize: 17,
+                    fontWeight: 800,
+                    borderRadius: 14,
+                    border: '2px solid #cbd5e1',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Unique Color Swatches (locks already taken colors in real time!) */}
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#475569', marginBottom: 8 }}>
+                ELIGE TU COLOR (ÚNICO POR JUGADOR)
+              </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                {PLAYER_COLORS.map((c) => {
+                  const isTaken = takenColors.includes(c.hex);
+                  const isSelected = color === c.hex && !isTaken;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      disabled={isTaken}
+                      onClick={() => setColor(c.hex)}
+                      title={isTaken ? `${c.name} (Ocupado)` : c.name}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: '50%',
+                        background: c.hex,
+                        border: isSelected ? '4px solid #0f172a' : '2px solid #fff',
+                        transform: isSelected ? 'scale(1.18)' : 'scale(1)',
+                        opacity: isTaken ? 0.28 : 1,
+                        cursor: isTaken ? 'not-allowed' : 'pointer',
+                        boxShadow: '0 3px 8px rgba(0,0,0,0.2)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#0f172a',
+                        fontWeight: 900,
+                        fontSize: 14,
+                      }}
+                    >
+                      {isTaken ? '✕' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {error && (
+              <div
+                style={{
+                  background: '#fee2e2',
+                  color: '#b91c1c',
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  fontWeight: 800,
+                  fontSize: 13,
+                  textAlign: 'center',
+                }}
+              >
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="party-btn btn-emerald"
+              disabled={joining}
+              style={{ width: '100%', padding: '15px', fontSize: 19 }}
+            >
+              {joining ? 'Entrando...' : '¡ENTRAR A LA PARTIDA!'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // CONNECTED CONTROLLER SCREEN
+  const mg = roomState.minigame;
+  const isSubject = mg && me && mg.subjectPlayerId === me.id;
+  const isMajorityMode =
+    mg &&
+    (mg.type === 'most_likely' ||
+      mg.type === 'would_you_rather' ||
+      mg.type === 'never_have_i' ||
+      mg.type === 'unpopular_opinion' ||
+      mg.type === 'quick_quiz');
+  const subjectPlayer = mg ? roomState.players.find((p) => p.id === mg.subjectPlayerId) : null;
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100dvh',
+        background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
+        color: '#ffffff',
+        padding: '16px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        gap: 14,
+        overflowY: 'auto',
+      }}
+    >
+      {/* Top Player Identity Bar */}
+      <div
+        className="glass-dark"
+        style={{
+          padding: '10px 14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <AvatarCircle player={me} size={42} borderWidth={3} />
+          <div>
+            <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+              {me.name}
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 700 }}>
+              Sala {roomState.code}
+            </div>
+          </div>
+        </div>
+        <div
+          className="font-display"
+          style={{
+            background: me.color,
+            padding: '6px 12px',
+            borderRadius: 999,
+            fontSize: 14,
+            fontWeight: 700,
+          }}
+        >
+          Casilla {(me.tileIndex ?? 0) + 1} / {TOTAL_TILES}
+        </div>
+      </div>
+
+      {/* Main Dynamic Controller Area */}
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 18,
+          width: '100%',
+        }}
+      >
+        {roomState.phase === 'LOBBY' && (
+          <div className="animate-pop" style={{ textAlign: 'center', padding: 16 }}>
+            <AvatarCircle player={me} size={110} borderWidth={5} />
+            <h2 style={{ fontSize: 28, marginTop: 18 }}>¡Estás dentro!</h2>
+            <p style={{ color: '#cbd5e1', fontWeight: 700, marginTop: 8 }}>
+              Mírate en la pantalla principal. Esperando a que el Host empiece la carrera...
+            </p>
+          </div>
+        )}
+
+        {roomState.phase === 'TURN_READY' && isMyTurn && (
+          <div className="animate-pop" style={{ textAlign: 'center', width: '100%' }}>
+            <div
+              className="font-display"
+              style={{ fontSize: 24, color: '#fde047', marginBottom: 20 }}
+            >
+              {me.specialDice === 'gold'
+                ? '✨ ¡TIENES DADO DORADO (4-6)!'
+                : me.specialDice === 'cursed'
+                  ? '🟣 ¡DADO MALDITO (1-3)!'
+                  : roomState.diceMode === 'double' || me.specialDice === 'double'
+                    ? '🎲🎲 ¡TIENES DOBLE DADO!'
+                    : '¡ES TU TURNO!'}
+            </div>
+            <button
+              className="party-btn btn-primary pulse-cta"
+              onClick={handleRoll}
+              style={{
+                width: 'min(280px, 82vw)',
+                height: 'min(280px, 82vw)',
+                borderRadius: '50%',
+                flexDirection: 'column',
+                fontSize: 26,
+                background:
+                  me.specialDice === 'gold'
+                    ? '#eab308'
+                    : me.specialDice === 'cursed'
+                      ? '#9333ea'
+                      : roomState.diceMode === 'double' || me.specialDice === 'double'
+                        ? '#f97316'
+                        : '#f59e0b',
+                boxShadow: '0 12px 0 rgba(0,0,0,0.35), 0 20px 50px rgba(245, 158, 11, 0.45)',
+              }}
+            >
+              <Dices size={76} />
+              {me.specialDice === 'gold'
+                ? 'DADO DORADO'
+                : me.specialDice === 'cursed'
+                  ? 'DADO MALDITO'
+                  : roomState.diceMode === 'double' || me.specialDice === 'double'
+                    ? 'TIRAR 2 DADOS'
+                    : 'TIRAR DADO'}
+            </button>
+          </div>
+        )}
+
+        {(roomState.phase === 'TURN_READY' && !isMyTurn) ||
+        roomState.phase === 'TURN_COOLDOWN' ||
+        roomState.phase === 'DICE_ROLLING' ||
+        roomState.phase === 'MOVING' ||
+        roomState.phase === 'TILE_EVENT' ? (
+          <div className="animate-pop" style={{ textAlign: 'center', padding: 12 }}>
+            <AvatarCircle player={activePlayer} size={84} borderWidth={4} />
+            <h2 style={{ fontSize: 24, marginTop: 14 }}>
+              {roomState.phase === 'TURN_COOLDOWN'
+                ? `Preparando turno de ${activePlayer?.name}...`
+                : roomState.phase === 'DICE_ROLLING'
+                  ? `¡${activePlayer?.name} ha tirado el dado!`
+                  : roomState.phase === 'MOVING'
+                    ? `¡${activePlayer?.name} está subiendo!`
+                    : roomState.phase === 'TILE_EVENT'
+                      ? roomState.tileEvent?.title || '¡Evento en la montaña!'
+                      : `Turno de ${activePlayer?.name}`}
+            </h2>
+            <p style={{ color: '#94a3b8', fontWeight: 700, marginTop: 6 }}>
+              Mira la pantalla grande para ver el tablero 3D
+            </p>
+          </div>
+        ) : null}
+
+        {roomState.phase === 'MINIGAME_VOTE' && mg && (
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                background: mg.category === 'spicy' ? '#9f1239' : '#065f46',
+                padding: '12px 14px',
+                borderRadius: 16,
+                textAlign: 'center',
+              }}
+            >
+              <div
+                className="font-display"
+                style={{
+                  fontSize: 13,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  opacity: 0.9,
+                }}
+              >
+                {mg.category === 'spicy' ? <Flame size={15} /> : <Sparkles size={15} />}
+                {isMajorityMode
+                  ? '¡VOTA TU OPCIÓN FAVORITA!'
+                  : isSubject
+                    ? '¡ELIGE LO QUE HARÍAS TÚ!'
+                    : `¿QUÉ ELEGIRÁ ${subjectPlayer?.name?.toUpperCase()}?`}
+              </div>
+              <div style={{ fontSize: 15, fontWeight: 800, marginTop: 6, lineHeight: 1.3 }}>
+                {mg.prompt}
+              </div>
+            </div>
+
+            {myVote !== null ? (
+              <div
+                className="animate-pop"
+                style={{
+                  padding: '32px 16px',
+                  textAlign: 'center',
+                  background: 'rgba(255,255,255,0.08)',
+                  borderRadius: 20,
+                }}
+              >
+                <CheckCircle2 size={56} color="#4ade80" style={{ margin: '0 auto' }} />
+                <h3 style={{ fontSize: 22, marginTop: 12 }}>¡Respuesta enviada!</h3>
+                <p style={{ color: '#cbd5e1', fontSize: 14, marginTop: 6, fontWeight: 700 }}>
+                  Esperando al resto de jugadores...
+                </p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {mg.options.map((opt, idx) => {
+                  const st = KAHOOT_BTNS[idx % KAHOOT_BTNS.length];
+                  return (
+                    <button
+                      key={idx}
+                      className="party-btn"
+                      onClick={() => handleVote(idx)}
+                      style={{
+                        width: '100%',
+                        justifyContent: 'flex-start',
+                        textAlign: 'left',
+                        padding: mg.options.length === 2 ? '22px 18px' : '14px 16px',
+                        background: st.bg,
+                        color: '#ffffff',
+                        boxShadow: `0 5px 0 ${st.shadow}`,
+                        fontSize: mg.options.length === 2 ? 20 : 16,
+                      }}
+                    >
+                      <span
+                        className="font-display"
+                        style={{
+                          background: 'rgba(0,0,0,0.22)',
+                          width: 32,
+                          height: 32,
+                          minWidth: 32,
+                          borderRadius: 10,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 16,
+                        }}
+                      >
+                        {st.label}
+                      </span>
+                      <span className="font-display" style={{ fontWeight: 700 }}>{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {roomState.phase === 'MINIGAME_REVEAL' && mg?.results && (
+          <div className="animate-pop" style={{ textAlign: 'center', padding: 16 }}>
+            <h2 style={{ fontSize: 28, color: '#fde047' }}>
+              {mg.results.rewards?.[me.id]?.tiles
+                ? `¡ACERTASTE! +${mg.results.rewards[me.id].tiles} casillas`
+                : mg.results.rewards?.[me.id]?.goldDice
+                  ? '¡GANASTE DADO DORADO ✨!'
+                  : '¡Resultados en la TV!'}
+            </h2>
+            <p style={{ color: '#cbd5e1', fontWeight: 700, marginTop: 8 }}>
+              Mira la pantalla grande para ver quién ha subido.
+            </p>
+          </div>
+        )}
+
+        {roomState.phase === 'VICTORY' && (
+          <div className="animate-pop" style={{ textAlign: 'center', padding: 16 }}>
+            <Trophy size={64} color="#facc15" style={{ margin: '0 auto' }} />
+            <h2 style={{ fontSize: 30, marginTop: 12 }}>
+              {roomState.winnerId === me.id ? '¡HAS CONQUISTADO LA CUMBRE!' : '¡Fin de la partida!'}
+            </h2>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Quick Reactions Bar */}
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 12, paddingTop: 6 }}>
+        {['🔥', '😂', '😱', '👏'].map((em) => (
+          <button
+            key={em}
+            className="party-btn"
+            onClick={() => sendReaction(em)}
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: '50%',
+              background: 'rgba(255,255,255,0.12)',
+              fontSize: 24,
+            }}
+          >
+            {em}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

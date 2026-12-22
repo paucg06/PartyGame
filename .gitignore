@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+public/models/textures/
+public/models/textures_v2/
+public/albedo_4k_custom.jpg
