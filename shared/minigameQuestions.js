@@ -1105,9 +1105,16 @@ export const MINIGAME_BANK = [
 ];
 
 export function pickMinigame(mode = 'mix', usedIds = [], playerCount = 2, lastType = null, preferredType = null) {
+  // In 'spicy' mode, ALL minigames are 100% spicy (+18) regardless of tile color!
+  if (mode === 'spicy') {
+    const spicyPool = MINIGAME_BANK.filter((q) => q.type === 'spicy');
+    let unused = spicyPool.filter((q) => !usedIds.includes(q.id));
+    if (unused.length === 0) unused = spicyPool;
+    return unused[Math.floor(Math.random() * unused.length)];
+  }
+
   let pool = MINIGAME_BANK.filter((q) => {
     if (mode === 'normal' && q.type === 'spicy') return false;
-    if (mode === 'spicy' && q.type === 'what_would') return false;
     return true;
   });
 

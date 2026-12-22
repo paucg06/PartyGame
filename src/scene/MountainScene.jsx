@@ -227,7 +227,7 @@ export default function MountainScene({ roomState, cameraMode = 'follow', onUser
           onLoadProgress={setLoadProgress}
           onLoaded={() => setMapLoaded(true)}
         />
-        <BoardTiles activeTileIndex={activeTileIndex} />
+        <BoardTiles activeTileIndex={activeTileIndex} mode={roomState?.mode || 'mix'} />
 
         {players.map((p) => (
           <PlayerPawn

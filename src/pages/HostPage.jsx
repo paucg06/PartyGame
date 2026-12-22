@@ -522,6 +522,39 @@ export default function HostPage({ onBackHome }) {
             >
               {joinUrl}
             </div>
+
+            {/* Mode Selector (Mix / Normal / Solo Spicy +18) */}
+            <div style={{ width: '100%' }}>
+              <p style={{ fontSize: 12, fontWeight: 800, color: '#64748b', marginBottom: 6 }}>
+                MODO DE PREGUNTAS:
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {[
+                  { id: 'mix', label: 'Mix', icon: Dices, activeBg: '#f59e0b' },
+                  { id: 'normal', label: 'Normal', icon: Sparkles, activeBg: '#0ea5e9' },
+                  { id: 'spicy', label: 'Solo Spicy', icon: Flame, activeBg: '#e11d48' },
+                ].map((m) => {
+                  const Icon = m.icon;
+                  const active = roomState.mode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      className="party-btn"
+                      onClick={() => handleMode(m.id)}
+                      style={{
+                        padding: '9px 6px',
+                        fontSize: 13,
+                        background: active ? m.activeBg : '#e2e8f0',
+                        color: active ? '#fff' : '#334155',
+                        boxShadow: active ? '0 4px 0 rgba(0,0,0,0.2)' : 'none',
+                      }}
+                    >
+                      <Icon size={15} /> {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* Right Panel: Joined Players & Start */}

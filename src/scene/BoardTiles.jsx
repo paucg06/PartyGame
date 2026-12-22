@@ -3,20 +3,23 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BOARD_TILES, MINIGAME_META, TILE_META } from '../../shared/boardData.js';
 
-function getTileMeta(tile) {
-  if (tile.type === 'minigame' && tile.minigameType && MINIGAME_META[tile.minigameType]) {
-    return MINIGAME_META[tile.minigameType];
+function getTileMeta(tile, mode = 'mix') {
+  if (tile.type === 'minigame') {
+    if (mode === 'spicy') return MINIGAME_META.spicy;
+    if (tile.minigameType && MINIGAME_META[tile.minigameType]) {
+      return MINIGAME_META[tile.minigameType];
+    }
   }
   return TILE_META[tile.type] || TILE_META.normal;
 }
 
-function createTileTexture(tile) {
+function createTileTexture(tile, mode = 'mix') {
   const canvas = document.createElement('canvas');
   canvas.width = 192;
   canvas.height = 192;
   const ctx = canvas.getContext('2d');
 
-  const meta = getTileMeta(tile);
+  const meta = getTileMeta(tile, mode);
 
   // Glossy tile fill
   ctx.fillStyle = meta.color;
@@ -92,10 +95,10 @@ function createTileTexture(tile) {
   return tex;
 }
 
-function TileMesh({ tile, isActive }) {
+function TileMesh({ tile, isActive, mode }) {
   const ringRef = useRef();
-  const meta = getTileMeta(tile);
-  const texture = useMemo(() => createTileTexture(tile), [tile]);
+  const meta = getTileMeta(tile, mode);
+  const texture = useMemo(() => createTileTexture(tile, mode), [tile, mode]);
 
   useFrame(({ clock }) => {
     if (ringRef.current) {
@@ -135,11 +138,11 @@ function TileMesh({ tile, isActive }) {
   );
 }
 
-export default function BoardTiles({ activeTileIndex }) {
+export default function BoardTiles({ activeTileIndex, mode = 'mix' }) {
   return (
     <group>
       {BOARD_TILES.map((tile) => (
-        <TileMesh key={tile.index} tile={tile} isActive={tile.index === activeTileIndex} />
+        <TileMesh key={tile.index} tile={tile} isActive={tile.index === activeTileIndex} mode={mode} />
       ))}
     </group>
   );
