@@ -72,10 +72,12 @@ function CameraDirector({ roomState, controlsRef, cameraMode, userInteractingRef
         .add(new THREE.Vector3(0, 0, 0.55))
         .normalize();
 
-      const dist = roomState.phase === 'DICE_ROLLING' ? 6.0 : 6.8;
-      const height = roomState.phase === 'DICE_ROLLING' ? 4.2 : 4.8;
+      // Direct face view on TURN_READY; elevated 3/4 side-angle while MOVING so trees never block!
+      const isTurnReady = roomState.phase === 'TURN_READY';
+      const dist = isTurnReady ? 4.6 : roomState.phase === 'DICE_ROLLING' ? 6.0 : 6.8;
+      const height = isTurnReady ? 2.8 : roomState.phase === 'DICE_ROLLING' ? 4.2 : 4.8;
 
-      const desiredTarget = new THREE.Vector3(tx, ty + 0.45, tz);
+      const desiredTarget = new THREE.Vector3(tx, ty + 0.5, tz);
       const desiredPos = new THREE.Vector3(
         tx + viewOffsetDir.x * dist,
         ty + height,

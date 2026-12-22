@@ -77,6 +77,34 @@ function CryingTears() {
   );
 }
 
+// Anime Fiery Aura & Rising Flames around the pawn's face when player taps 🔥!
+function AnimeFireAura() {
+  const groupRef = useRef();
+  useFrame(({ clock }) => {
+    if (!groupRef.current) return;
+    const t = clock.getElapsedTime();
+    groupRef.current.children.forEach((flame, i) => {
+      const cyc = (t * 2.4 + i * 0.14) % 1;
+      const angle = (i / 8) * Math.PI * 2 + t * 2.5;
+      const r = 0.42 * (1 - cyc * 0.35);
+      flame.position.set(Math.cos(angle) * r, 0.72 + cyc * 0.75, 0.08 + Math.sin(angle) * 0.12);
+      const sc = Math.sin(cyc * Math.PI) * 1.15;
+      flame.scale.set(sc * 0.85, sc * 1.35, sc * 0.85);
+    });
+  });
+
+  return (
+    <group ref={groupRef}>
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <mesh key={i}>
+          <dodecahedronGeometry args={[0.09, 0]} />
+          <meshBasicMaterial color={i % 2 === 0 ? '#ef4444' : '#facc15'} transparent opacity={0.92} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 // Joy Golden Sparkles when dancing/celebrating!
 function JoySparkles() {
   const groupRef = useRef();
@@ -182,9 +210,11 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
       a.progress = 0;
     }
 
+    const expr = player.expression?.type || null;
     const isHopping = a.progress < 1;
-    const isDancing = !isHopping && (isWinner || player.mood === 'dance');
-    const isSad = !isHopping && player.mood === 'sad';
+    const isDancing = !isHopping && (isWinner || player.mood === 'dance' || expr === 'clap' || expr === 'laugh');
+    const isSad = !isHopping && (player.mood === 'sad' || expr === 'cry');
+    const isFiery = !isHopping && expr === 'fire';
 
     if (isHopping) {
       a.progress = Math.min(1, a.progress + dt * 2.8);
@@ -223,7 +253,9 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
 
       if (bodyRef.current) {
         bodyRef.current.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 10);
-        if (isDancing) {
+        if (isFiery) {
+          bodyRef.current.rotation.z = Math.sin(t * 28) * 0.12;
+        } else if (isDancing) {
           bodyRef.current.rotation.z = Math.sin(t * 14) * 0.2;
         } else if (isSad) {
           bodyRef.current.rotation.z = Math.sin(t * 9) * 0.12;
@@ -264,8 +296,10 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
   });
 
   const activeTex = faceTexture || fallbackTexture;
-  const showSadTears = player.mood === 'sad';
-  const showJoyStars = isWinner || player.mood === 'dance';
+  const exprType = player.expression?.type || null;
+  const showSadTears = player.mood === 'sad' || exprType === 'cry';
+  const showJoyStars = isWinner || player.mood === 'dance' || exprType === 'clap' || exprType === 'laugh';
+  const showAnimeFire = exprType === 'fire';
 
   const diceBadge =
     player.specialDice === 'gold'
@@ -323,30 +357,31 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
           </mesh>
         </group>
 
-        {/* Bigger Selfie Medallion Head seated cleanly flush on the rounded body (no neck gap!) */}
+        {/* Bigger Selfie Medallion Head seated cleanly flush on the body */}
         <group position={[0, 0.94, 0]}>
           <mesh castShadow rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.44, 0.44, 0.14, 32]} />
             <meshStandardMaterial
-              color={isCurrentTurn ? '#fde047' : player.color}
-              emissive={isCurrentTurn ? '#f59e0b' : '#000000'}
-              emissiveIntensity={isCurrentTurn ? 0.35 : 0}
+              color={showAnimeFire ? '#ef4444' : isCurrentTurn ? '#fde047' : player.color}
+              emissive={showAnimeFire ? '#dc2626' : isCurrentTurn ? '#f59e0b' : '#000000'}
+              emissiveIntensity={showAnimeFire ? 0.75 : isCurrentTurn ? 0.35 : 0}
               roughness={0.25}
             />
           </mesh>
           <mesh position={[0, 0, 0.076]}>
             <circleGeometry args={[0.385, 32]} />
-            <meshBasicMaterial map={activeTex} />
+            <meshBasicMaterial map={activeTex} color={showAnimeFire ? '#ff9988' : '#ffffff'} />
           </mesh>
           <mesh position={[0, 0, -0.076]} rotation={[0, Math.PI, 0]}>
             <circleGeometry args={[0.385, 32]} />
-            <meshBasicMaterial map={activeTex} />
+            <meshBasicMaterial map={activeTex} color={showAnimeFire ? '#ff9988' : '#ffffff'} />
           </mesh>
         </group>
 
-        {/* Mood Effects right over the Selfie Face! */}
+        {/* Mood & Live Reaction Effects right over the Selfie Face! */}
         {showSadTears && <CryingTears />}
         {showJoyStars && <JoySparkles />}
+        {showAnimeFire && <AnimeFireAura />}
 
         {/* Floating Nameplate */}
         <Html position={[0, 1.56, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>

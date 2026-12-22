@@ -176,16 +176,12 @@ export default function MinigameOverlay({ roomState, onContinue }) {
             </h2>
             <p style={{ marginTop: 6, fontSize: 15, color: '#64748b', fontWeight: 800 }}>
               {isReveal
-                ? isQuizMode
-                  ? `¡Respuesta correcta: "${mg.options[winIdx]}"! Quienes acertaron avanzan +2 casillas.`
-                  : isMajorityMode
-                    ? `¡Ganó "${mg.options[winIdx]}" por mayoría! Quienes votaron esa opción avanzan +2 casillas.`
-                    : `¡${subject?.name} eligió "${mg.options[winIdx]}"! Aciertos = +2 casillas · ${subject?.name} gana Dado Dorado.`
+                ? results?.summaryNote || '¡Puntos repartidos para la Tienda de Puteo!'
                 : isQuizMode
-                  ? '¡Responde rápido desde tu móvil! Acertar = +2 casillas.'
+                  ? '¡Responde rápido desde tu móvil! Acertar = +100 pts para la Tienda.'
                   : isMajorityMode
-                    ? '¡Vota desde tu móvil! La mayoría avanza +2 casillas en el tablero.'
-                    : `Acertar lo que elige ${subject?.name} = +2 casillas · ${subject?.name} gana Dado Dorado.`}
+                    ? '¡Vota desde tu móvil! La mayoría gana +100 pts para la Tienda.'
+                    : `Estilo Dixit: si aciertan algunos (no todos), acertantes +100 pts y ${subject?.name} +150 pts (x1.5).`}
             </p>
           </div>
         </div>
@@ -315,32 +311,18 @@ export default function MinigameOverlay({ roomState, onContinue }) {
                 <AvatarCircle player={p} size={28} borderWidth={2} />
                 <span style={{ fontWeight: 800, fontSize: 13 }}>{p.name}</span>
                 {!isReveal && hasVoted && <CheckCircle2 size={16} color="#16a34a" />}
-                {isReveal && reward?.tiles && (
+                {isReveal && reward?.points && (
                   <span
                     className="font-display"
                     style={{
-                      background: '#16a34a',
-                      color: '#fff',
-                      padding: '2px 8px',
-                      borderRadius: 999,
-                      fontSize: 12,
-                    }}
-                  >
-                    +{reward.tiles} casillas
-                  </span>
-                )}
-                {isReveal && reward?.goldDice && (
-                  <span
-                    className="font-display"
-                    style={{
-                      background: '#eab308',
+                      background: '#f59e0b',
                       color: '#0f172a',
                       padding: '2px 8px',
                       borderRadius: 999,
                       fontSize: 12,
                     }}
                   >
-                    ✨ Dado Dorado
+                    +{reward.points} pts
                   </span>
                 )}
               </div>

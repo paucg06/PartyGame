@@ -598,10 +598,11 @@ export default function HostPage({ onBackHome }) {
                     background: 'rgba(255,255,255,0.14)',
                     padding: '2px 8px',
                     borderRadius: 999,
-                    fontSize: 12,
+                    fontSize: 11,
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  {p.tileIndex + 1}
+                  C.{p.tileIndex + 1} · {p.points || 0}p
                 </span>
               </div>
             ))}

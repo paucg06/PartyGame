@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Dices, CheckCircle2, ArrowLeft, Flame, Sparkles, Trophy, X } from 'lucide-react';
+import { Camera, Dices, CheckCircle2, ArrowLeft, Flame, Sparkles, Trophy, X, ShoppingBag } from 'lucide-react';
 import { getSocket } from '../utils/socket.js';
 import { cropImageFileToSquareDataUrl } from '../utils/imageCrop.js';
-import { PLAYER_COLORS, TOTAL_TILES } from '../../shared/boardData.js';
+import { PLAYER_COLORS, SHOP_ITEMS, TOTAL_TILES } from '../../shared/boardData.js';
 import AvatarCircle from '../components/AvatarCircle.jsx';
 
 const KAHOOT_BTNS = [
@@ -228,6 +228,9 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
   const [player, setPlayer] = useState(null);
   const [roomState, setRoomState] = useState(null);
   const [myVote, setMyVote] = useState(null);
+  const [showShop, setShowShop] = useState(false);
+  const [selectedShopItem, setSelectedShopItem] = useState(null);
+  const [shopNotice, setShopNotice] = useState('');
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -359,10 +362,32 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
     if (!roomState || !me) return;
     getSocket().emit('player:reaction', {
       code: roomState.code,
+      playerId: me.id,
       playerName: me.name,
       color: me.color,
       emoji,
     });
+  };
+
+  const handleBuyItem = (item, targetPlayerId = null) => {
+    if (!roomState || !me) return;
+    getSocket().emit(
+      'player:buy-item',
+      { code: roomState.code, buyerId: me.id, itemId: item.id, targetPlayerId },
+      (res) => {
+        if (res?.error) {
+          setShopNotice(res.error);
+        } else if (res?.ok) {
+          setShopNotice(res.message);
+          setSelectedShopItem(null);
+          if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+          setTimeout(() => {
+            setShopNotice('');
+            setShowShop(false);
+          }, 1500);
+        }
+      }
+    );
   };
 
   // JOIN FORM SCREEN
@@ -624,40 +649,195 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
         overflowY: 'auto',
       }}
     >
-      {/* Top Player Identity Bar */}
+      {/* Top Player Identity Bar + Mobile-Only Tienda Button */}
       <div
         className="glass-dark"
         style={{
-          padding: '10px 14px',
+          padding: '10px 12px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 8,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <AvatarCircle player={me} size={42} borderWidth={3} />
-          <div>
-            <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <AvatarCircle player={me} size={40} borderWidth={3} />
+          <div style={{ minWidth: 0 }}>
+            <div className="font-display" style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {me.name}
             </div>
-            <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 700 }}>
-              Sala {roomState.code}
+            <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800 }}>
+              Casilla {(me.tileIndex ?? 0) + 1}/{TOTAL_TILES} · {me.points || 0} pts
             </div>
           </div>
         </div>
+
+        {roomState.phase !== 'LOBBY' && roomState.phase !== 'VICTORY' && (
+          <button
+            type="button"
+            className="party-btn btn-primary"
+            onClick={() => {
+              setSelectedShopItem(null);
+              setShopNotice('');
+              setShowShop(true);
+            }}
+            style={{ padding: '8px 12px', fontSize: 13, borderRadius: 14, flexShrink: 0 }}
+          >
+            <ShoppingBag size={16} /> Tienda ({me.points || 0})
+          </button>
+        )}
+      </div>
+
+      {/* Mobile Sabotage Shop Modal */}
+      {showShop && (
         <div
-          className="font-display"
           style={{
-            background: me.color,
-            padding: '6px 12px',
-            borderRadius: 999,
-            fontSize: 14,
-            fontWeight: 700,
+            position: 'fixed',
+            inset: 0,
+            zIndex: 70,
+            background: 'rgba(15, 23, 42, 0.92)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
           }}
         >
-          Casilla {(me.tileIndex ?? 0) + 1} / {TOTAL_TILES}
+          <div
+            className="glass-panel animate-pop"
+            style={{
+              width: 'min(420px, 95vw)',
+              maxHeight: '88dvh',
+              overflowY: 'auto',
+              padding: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              color: '#0f172a',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <h2 style={{ fontSize: 22 }}>Tienda de Puteo</h2>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#d97706' }}>
+                  Tus puntos: {me.points || 0} pts
+                </div>
+              </div>
+              <button
+                type="button"
+                className="party-btn btn-dark"
+                style={{ padding: 7, borderRadius: '50%' }}
+                onClick={() => setShowShop(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {shopNotice && (
+              <div
+                style={{
+                  background: '#dcfce7',
+                  color: '#166534',
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  fontWeight: 800,
+                  fontSize: 13,
+                  textAlign: 'center',
+                }}
+              >
+                {shopNotice}
+              </div>
+            )}
+
+            {selectedShopItem ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#334155' }}>
+                  Elige a quién lanzarle <strong>{selectedShopItem.name}</strong> ({selectedShopItem.cost} pts):
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+                  {roomState.players
+                    .filter((p) => p.id !== me.id)
+                    .map((target) => (
+                      <button
+                        key={target.id}
+                        type="button"
+                        className="party-btn"
+                        onClick={() => handleBuyItem(selectedShopItem, target.id)}
+                        style={{
+                          flexDirection: 'column',
+                          padding: 12,
+                          background: '#f8fafc',
+                          border: `3px solid ${target.color}`,
+                          color: '#0f172a',
+                        }}
+                      >
+                        <AvatarCircle player={target} size={56} borderWidth={3} />
+                        <span style={{ fontSize: 15, marginTop: 4 }}>{target.name}</span>
+                        <span style={{ fontSize: 11, color: '#64748b' }}>Casilla {target.tileIndex + 1}</span>
+                      </button>
+                    ))}
+                </div>
+                <button
+                  type="button"
+                  className="party-btn btn-dark"
+                  style={{ padding: 10, fontSize: 14 }}
+                  onClick={() => setSelectedShopItem(null)}
+                >
+                  Volver a objetos
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {SHOP_ITEMS.map((item) => {
+                  const canAfford = (me.points || 0) >= item.cost;
+                  const needsOther = item.target === 'other';
+                  const hasOthers = roomState.players.length > 1;
+                  const disabled = !canAfford || (needsOther && !hasOthers);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={disabled}
+                      className="party-btn"
+                      onClick={() => {
+                        if (needsOther) setSelectedShopItem(item);
+                        else handleBuyItem(item);
+                      }}
+                      style={{
+                        width: '100%',
+                        justifyContent: 'space-between',
+                        textAlign: 'left',
+                        padding: '12px 14px',
+                        background: canAfford ? (needsOther ? '#fee2e2' : '#fef3c7') : '#f1f5f9',
+                        color: '#0f172a',
+                        border: `2px solid ${canAfford ? (needsOther ? '#ef4444' : '#f59e0b') : '#cbd5e1'}`,
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 15, fontWeight: 700 }}>{item.name}</div>
+                        <div style={{ fontSize: 11, fontFamily: 'Nunito, sans-serif', fontWeight: 700, color: '#475569' }}>
+                          {item.desc}
+                        </div>
+                      </div>
+                      <span
+                        className="font-display"
+                        style={{
+                          background: canAfford ? '#0f172a' : '#94a3b8',
+                          color: '#fff',
+                          padding: '5px 10px',
+                          borderRadius: 999,
+                          fontSize: 13,
+                        }}
+                      >
+                        {item.cost} pts
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main Dynamic Controller Area */}
       <div
@@ -847,14 +1027,12 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
         {roomState.phase === 'MINIGAME_REVEAL' && mg?.results && (
           <div className="animate-pop" style={{ textAlign: 'center', padding: 16 }}>
             <h2 style={{ fontSize: 28, color: '#fde047' }}>
-              {mg.results.rewards?.[me.id]?.tiles
-                ? `¡ACERTASTE! +${mg.results.rewards[me.id].tiles} casillas`
-                : mg.results.rewards?.[me.id]?.goldDice
-                  ? '¡GANASTE DADO DORADO ✨!'
-                  : '¡Resultados en la TV!'}
+              {mg.results.rewards?.[me.id]?.points
+                ? `¡GANASTE +${mg.results.rewards[me.id].points} PTS!`
+                : '¡Resultados en la TV!'}
             </h2>
             <p style={{ color: '#cbd5e1', fontWeight: 700, marginTop: 8 }}>
-              Mira la pantalla grande para ver quién ha subido.
+              {mg.results.summaryNote || 'Usa tus puntos en la Tienda arriba para putear rivales.'}
             </p>
           </div>
         )}

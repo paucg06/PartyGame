@@ -164,9 +164,17 @@ io.on('connection', (socket) => {
     gameManager.submitVote(code, playerId, optionIndex);
   });
 
-  socket.on('player:reaction', ({ code, playerName, color, emoji }) => {
+  socket.on('player:buy-item', ({ code, buyerId, itemId, targetPlayerId }, cb) => {
+    const res = gameManager.buyItem(code, buyerId, itemId, targetPlayerId);
+    if (cb) cb(res);
+  });
+
+  socket.on('player:reaction', ({ code, playerId, playerName, color, emoji }) => {
     const room = gameManager.getRoom(code);
     if (!room) return;
+    if (playerId) {
+      gameManager.triggerExpression(code, playerId, emoji);
+    }
     io.to(room.code).emit('room:reaction', {
       id: `${Date.now()}_${Math.random()}`,
       playerName,

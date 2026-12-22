@@ -60,7 +60,7 @@ function createTileTexture(tile) {
       ctx.fillText('✨🎲', 96, 76);
     } else if (tile.type === 'gate') {
       ctx.font = 'bold 52px Fredoka, sans-serif';
-      ctx.fillText('⛩️4+', 96, 76);
+      ctx.fillText(`⛩️${tile.value || 4}+`, 96, 76);
     } else if (tile.type === 'minigame') {
       ctx.font = 'bold 66px Fredoka, sans-serif';
       ctx.fillText('★', 96, 76);

@@ -1,4 +1,4 @@
-import { BOARD_TILES, CHARACTER_COSTUMES, GATE_INDICES, PLAYER_COLORS, TOTAL_TILES } from '../shared/boardData.js';
+import { BOARD_TILES, GATE_INDICES, PLAYER_COLORS, SHOP_ITEMS, TOTAL_TILES } from '../shared/boardData.js';
 import { pickMinigame } from '../shared/minigameQuestions.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -74,12 +74,14 @@ export class GameManager {
         id: p.id,
         name: p.name,
         color: p.color,
-        costume: p.costume || 'hero',
         avatar: p.avatar,
         tileIndex: p.tileIndex,
+        points: p.points || 0,
         specialDice: p.specialDice || null,
+        pendingEffectsCount: (p.pendingEffects || []).length,
         unlockedGates: p.unlockedGates || [],
         mood: p.mood || 'idle',
+        expression: p.expression || null,
         isBot: p.isBot,
         connected: p.connected,
       })),
@@ -108,6 +110,7 @@ export class GameManager {
   }
 
   broadcast(room) {
+    if (!this.io) return;
     this.io.to(room.code).emit('room:state', this.serializeRoom(room));
     this.io.to(`peek_${room.code}`).emit('room:taken-colors', {
       code: room.code,
@@ -121,7 +124,7 @@ export class GameManager {
     });
   }
 
-  addPlayer(code, { socketId, playerId, name, color, costume, avatar }) {
+  addPlayer(code, { socketId, playerId, name, color, avatar }) {
     const room = this.getRoom(code);
     if (!room) return { error: 'Sala no encontrada. Revisa el código.' };
 
@@ -131,7 +134,6 @@ export class GameManager {
         existing.socketId = socketId;
         existing.connected = true;
         if (avatar) existing.avatar = avatar;
-        if (costume) existing.costume = costume;
         this.broadcast(room);
         return { room, player: existing };
       }
@@ -150,19 +152,19 @@ export class GameManager {
       PLAYER_COLORS.find((c) => !usedColors.has(c.hex))?.hex ||
       PLAYER_COLORS[room.players.length % PLAYER_COLORS.length].hex;
 
-    const validCostume = CHARACTER_COSTUMES.some((c) => c.id === costume) ? costume : 'hero';
-
     const player = {
       id: playerId || `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       socketId,
       name: cleanName,
       color: chosenColor,
-      costume: validCostume,
       avatar: avatar || null,
       tileIndex: 0,
+      points: 0,
       specialDice: null,
+      pendingEffects: [],
       unlockedGates: [],
       mood: 'idle',
+      expression: null,
       isBot: false,
       connected: true,
     };
@@ -182,19 +184,19 @@ export class GameManager {
       PLAYER_COLORS[room.players.length % PLAYER_COLORS.length].hex;
 
     const botIndex = room.players.filter((p) => p.isBot).length;
-    const costume = CHARACTER_COSTUMES[botIndex % CHARACTER_COSTUMES.length].id;
-
     const bot = {
       id: `bot_${Date.now().toString(36)}_${botIndex}`,
       socketId: null,
       name: BOT_NAMES[botIndex % BOT_NAMES.length],
       color: chosenColor,
-      costume,
       avatar: null,
       tileIndex: 0,
+      points: 0,
       specialDice: null,
+      pendingEffects: [],
       unlockedGates: [],
       mood: 'idle',
+      expression: null,
       isBot: true,
       connected: true,
     };
@@ -227,15 +229,69 @@ export class GameManager {
     }
   }
 
+  triggerExpression(code, playerId, emoji) {
+    const room = this.getRoom(code);
+    if (!room) return;
+    const player = room.players.find((p) => p.id === playerId);
+    if (!player) return;
+
+    const map = { '🔥': 'fire', '😂': 'laugh', '😱': 'cry', '👏': 'clap' };
+    const exprType = map[emoji] || 'clap';
+    player.expression = { type: exprType, id: Date.now() };
+    this.broadcast(room);
+
+    this.schedule(room, () => {
+      if (player.expression && Date.now() - player.expression.id >= 2900) {
+        player.expression = null;
+        this.broadcast(room);
+      }
+    }, 3100);
+  }
+
+  buyItem(code, buyerId, itemId, targetPlayerId) {
+    const room = this.getRoom(code);
+    if (!room || room.phase === 'LOBBY' || room.phase === 'VICTORY') {
+      return { error: 'La tienda solo está disponible durante la partida.' };
+    }
+    const buyer = room.players.find((p) => p.id === buyerId);
+    const item = SHOP_ITEMS.find((it) => it.id === itemId);
+    if (!buyer || !item) return { error: 'Objeto no válido.' };
+    if ((buyer.points || 0) < item.cost) return { error: 'No tienes puntos suficientes.' };
+
+    if (item.target === 'self') {
+      buyer.points -= item.cost;
+      buyer.specialDice = item.id === 'buy_gold_dice' ? 'gold' : 'double';
+      this.broadcast(room);
+      return { ok: true, message: `Has comprado ${item.name}` };
+    }
+
+    const target = room.players.find((p) => p.id === targetPlayerId && p.id !== buyer.id);
+    if (!target) return { error: 'Elige a otro jugador objetivo.' };
+
+    buyer.points -= item.cost;
+    target.pendingEffects = target.pendingEffects || [];
+    target.pendingEffects.push({
+      id: item.id,
+      name: item.name,
+      fromName: buyer.name,
+      delta: item.delta || 0,
+    });
+    this.broadcast(room);
+    return { ok: true, message: `¡${item.name} enviado a ${target.name}! Se aplicará antes de su turno.` };
+  }
+
   startGame(code) {
     const room = this.getRoom(code);
     if (!room || room.players.length < 1) return { error: 'Necesitas al menos 1 jugador.' };
     this.clearTimers(room);
     room.players.forEach((p) => {
       p.tileIndex = 0;
+      p.points = 0;
       p.specialDice = null;
+      p.pendingEffects = [];
       p.unlockedGates = [];
       p.mood = 'idle';
+      p.expression = null;
     });
     room.currentPlayerIndex = 0;
     room.turnNumber = 1;
@@ -247,7 +303,7 @@ export class GameManager {
     room.usedQuestionIds = [];
     room.lastMinigameType = null;
     room.turnsSinceMinigame = 0;
-    this.beginTurn(room, false); // No cooldown on very first turn
+    this.beginTurn(room, false);
     return { ok: true };
   }
 
@@ -277,12 +333,57 @@ export class GameManager {
 
   activateTurnReady(room) {
     this.clearTimers(room);
-    room.phase = 'TURN_READY';
     room.cooldownEndsAt = null;
-    this.broadcast(room);
 
     const active = room.players[room.currentPlayerIndex];
-    if (active && active.isBot) {
+    if (!active) return;
+
+    // Apply any queued Shop Sabotage debuffs BEFORE the player rolls!
+    if (active.pendingEffects && active.pendingEffects.length > 0) {
+      const fx = active.pendingEffects.shift();
+      active.mood = 'sad';
+      room.phase = 'TILE_EVENT';
+      room.tileEvent = {
+        type: 'retreat',
+        title: `¡SABOTAJE DE ${fx.fromName.toUpperCase()}!`,
+        subtitle: `A ${active.name} le han aplicado "${fx.name}" antes de tirar`,
+        playerId: active.id,
+        delta: fx.delta || 0,
+      };
+      if (fx.id === 'curse_dice') {
+        active.specialDice = 'cursed';
+      }
+      this.broadcast(room);
+
+      if (fx.delta && fx.delta < 0) {
+        this.schedule(room, () => {
+          const newIndex = Math.max(0, active.tileIndex + fx.delta);
+          const steps = [];
+          for (let i = active.tileIndex - 1; i >= newIndex; i--) steps.push(i);
+          room.phase = 'MOVING';
+          room.moveTrace = {
+            playerId: active.id,
+            from: active.tileIndex,
+            to: newIndex,
+            steps,
+            isReverse: true,
+          };
+          active.tileIndex = newIndex;
+          this.broadcast(room);
+          this.schedule(room, () => this.activateTurnReady(room), Math.max(850, steps.length * 380 + 380));
+        }, 2100);
+        return;
+      }
+
+      this.schedule(room, () => this.activateTurnReady(room), 2200);
+      return;
+    }
+
+    room.phase = 'TURN_READY';
+    room.tileEvent = null;
+    this.broadcast(room);
+
+    if (active.isBot) {
       this.schedule(room, () => {
         this.rollDice(room.code, active.id, true);
       }, 1250);
@@ -329,26 +430,28 @@ export class GameManager {
         GATE_INDICES.includes(active.tileIndex) && !(active.unlockedGates || []).includes(active.tileIndex);
 
       if (isAtLockedGate) {
-        if (total >= 4) {
+        const req = BOARD_TILES[active.tileIndex]?.value || 4;
+        if (total >= req) {
           active.unlockedGates = [...(active.unlockedGates || []), active.tileIndex];
           active.mood = 'dance';
           room.phase = 'TILE_EVENT';
           room.tileEvent = {
             type: 'gate_open',
-            title: '⛩️ ¡PUERTA ABIERTA!',
-            subtitle: `¡${active.name} sacó ${total} y desbloquea el paso!`,
+            title: `¡PUENTE DESBLOQUEADO (${req}+)!`,
+            subtitle: `¡${active.name} sacó ${total}! Tira otra vez para avanzar por el puente`,
             playerId: active.id,
             delta: 0,
           };
           this.broadcast(room);
-          this.schedule(room, () => this.movePlayer(room, active, total), 1600);
+          // Re-roll immediately so player does NOT skip the tiles right after the bridge!
+          this.schedule(room, () => this.activateTurnReady(room), 1900);
         } else {
           active.mood = 'sad';
           room.phase = 'TILE_EVENT';
           room.tileEvent = {
             type: 'retreat',
-            title: '⛩️ ¡PUERTA CERRADA!',
-            subtitle: `${active.name} sacó ${total} (necesita 4+ para cruzar)`,
+            title: `¡PUENTE CERRADO!`,
+            subtitle: `${active.name} sacó ${total} (necesita ${req}+ para cruzar)`,
             playerId: active.id,
             delta: 0,
           };
@@ -359,7 +462,7 @@ export class GameManager {
       }
 
       this.movePlayer(room, active, total);
-    }, 2250);
+    }, 2350);
   }
 
   movePlayer(room, player, delta) {
@@ -408,11 +511,12 @@ export class GameManager {
     const hopDuration = Math.max(950, steps.length * 420 + 480);
     this.schedule(room, () => {
       if (stoppedAtGate) {
+        const req = BOARD_TILES[player.tileIndex]?.value || 4;
         room.phase = 'TILE_EVENT';
         room.tileEvent = {
           type: 'gate',
-          title: '⛩️ ¡ALTO EN LA PUERTA DEL GLACIAR!',
-          subtitle: `${player.name} debe sacar 4+ en su próximo turno para pasar`,
+          title: `¡ALTO EN EL PUENTE (${req}+)!`,
+          subtitle: `${player.name} deberá sacar ${req}+ en su próximo turno para cruzar`,
           playerId: player.id,
           delta: 0,
         };
@@ -426,8 +530,8 @@ export class GameManager {
         room.phase = 'TILE_EVENT';
         room.tileEvent = {
           type: 'retreat',
-          title: '¡REBOTE EN EL CASTILLO!',
-          subtitle: 'Hay que sacar el número EXACTO para entrar en la casilla 50',
+          title: '¡REBOTE EN LA CUMBRE!',
+          subtitle: 'Hay que sacar el número EXACTO para entrar en la casilla 40',
           playerId: player.id,
           delta: 0,
         };
@@ -453,8 +557,8 @@ export class GameManager {
       room.winnerId = player.id;
       room.tileEvent = {
         type: 'summit',
-        title: `¡${player.name} conquista el Castillo!`,
-        subtitle: '¡Número exacto en la casilla 50!',
+        title: `¡${player.name} conquista la Cumbre!`,
+        subtitle: '¡Victoria con número exacto en la casilla 40!',
         playerId: player.id,
         delta: 0,
       };
@@ -469,8 +573,8 @@ export class GameManager {
       room.phase = 'TILE_EVENT';
       room.tileEvent = {
         type: 'retreat',
-        title: `¡TRAMPA! ${backSteps} CASILLAS`,
-        subtitle: `${player.name} resbala y retrocede ${Math.abs(backSteps)} casillas`,
+        title: Math.abs(backSteps) >= 8 ? `¡CAÍDA SALVAJE ${backSteps}!` : `¡TRAMPA! ${backSteps} CASILLAS`,
+        subtitle: `${player.name} cae y retrocede ${Math.abs(backSteps)} casillas`,
         playerId: player.id,
         delta: backSteps,
       };
@@ -490,8 +594,8 @@ export class GameManager {
         player.tileIndex = newIndex;
         this.broadcast(room);
 
-        this.schedule(room, () => this.nextTurn(room), Math.max(900, steps.length * 410 + 420));
-      }, 1650);
+        this.schedule(room, () => this.nextTurn(room), Math.max(900, steps.length * 360 + 420));
+      }, 1750);
       return;
     }
 
@@ -517,7 +621,7 @@ export class GameManager {
       room.phase = 'TILE_EVENT';
       room.tileEvent = {
         type: 'gold_dice',
-        title: '✨ ¡DADO DORADO!',
+        title: '¡DADO DORADO!',
         subtitle: `${player.name} sacará 4, 5 o 6 seguro en su próximo turno`,
         playerId: player.id,
         delta: 0,
@@ -533,7 +637,7 @@ export class GameManager {
       room.phase = 'TILE_EVENT';
       room.tileEvent = {
         type: 'double_dice',
-        title: '🎲🎲 ¡DOBLE DADO!',
+        title: '¡DOBLE DADO!',
         subtitle: `${player.name} tirará 2 dados en su próximo turno`,
         playerId: player.id,
         delta: 0,
@@ -553,7 +657,7 @@ export class GameManager {
       return;
     }
 
-    // Frequent minigame pacing: trigger a minigame every 1-2 turns (never more than 2 rolls without one!)
+    // Even on the few normal tiles, trigger a minigame if 2 turns passed without one
     room.turnsSinceMinigame = (room.turnsSinceMinigame || 0) + 1;
     if (room.turnsSinceMinigame >= 2) {
       this.startMinigame(room, player);
@@ -565,7 +669,7 @@ export class GameManager {
     room.tileEvent = {
       type: 'normal',
       title: `Casilla ${player.tileIndex + 1}`,
-      subtitle: `${player.name} celebra su avance`,
+      subtitle: `${player.name} asegura su posición`,
       playerId: player.id,
       delta: 0,
     };
@@ -600,7 +704,7 @@ export class GameManager {
       }
     }
 
-    if (others.length > 0 && roll < 0.65) {
+    if (others.length > 0 && roll < 0.68) {
       const target = others[Math.floor(Math.random() * others.length)];
       target.specialDice = 'cursed';
       target.mood = 'sad';
@@ -608,7 +712,7 @@ export class GameManager {
       room.phase = 'TILE_EVENT';
       room.tileEvent = {
         type: 'chaos',
-        title: '🟣 ¡DADO MALDITO!',
+        title: '¡DADO MALDITO!',
         subtitle: `${target.name} solo podrá sacar 1, 2 o 3 en su próximo turno`,
         playerId: player.id,
         targetPlayerId: target.id,
@@ -619,18 +723,18 @@ export class GameManager {
       return;
     }
 
-    player.specialDice = 'gold';
+    player.points = (player.points || 0) + 150;
     player.mood = 'dance';
     room.phase = 'TILE_EVENT';
     room.tileEvent = {
       type: 'chaos',
-      title: '✨ ¡CAOS: TIRADA DORADA!',
-      subtitle: `¡${player.name} tira otra vez con Dado Dorado!`,
+      title: '¡LLUVIA DE PUNTOS +150!',
+      subtitle: `${player.name} gana +150 pts para gastar en la Tienda de Puteo`,
       playerId: player.id,
       delta: 0,
     };
     this.broadcast(room);
-    this.schedule(room, () => this.beginTurn(room, false), 1950);
+    this.schedule(room, () => this.nextTurn(room), 2000);
   }
 
   startMinigame(room, subjectPlayer) {
@@ -708,51 +812,76 @@ export class GameManager {
     const rewards = {};
     const winners = [];
     let winningOption = 0;
+    let summaryNote = '';
 
     if (mg.type === 'quick_quiz') {
       winningOption = mg.correctIndex ?? 0;
       for (const p of room.players) {
         if (mg.votes[p.id] === winningOption) {
           winners.push(p.id);
-          let nextIdx = Math.min(TOTAL_TILES - 2, p.tileIndex + 2);
-          const nextLockedGate = GATE_INDICES.find(
-            (g) => g > p.tileIndex && g < nextIdx && !(p.unlockedGates || []).includes(g)
-          );
-          if (nextLockedGate !== undefined) nextIdx = nextLockedGate;
-          p.tileIndex = nextIdx;
+          p.points = (p.points || 0) + 100;
           p.mood = 'dance';
-          rewards[p.id] = { tiles: 2 };
+          rewards[p.id] = { points: 100 };
         }
       }
+      summaryNote = winners.length > 0 ? '¡Quienes acertaron ganan +100 pts para la Tienda!' : 'Nadie acertó esta vez.';
     } else if (mg.type === 'what_would' || mg.type === 'hot_take') {
+      // DIXIT-STYLE SCORING!
       const subjectId = mg.subjectPlayerId;
+      const subjectPlayer = room.players.find((p) => p.id === subjectId);
       if (mg.votes[subjectId] === undefined) {
         mg.votes[subjectId] = Math.floor(Math.random() * mg.options.length);
       }
       winningOption = mg.votes[subjectId];
 
-      for (const p of room.players) {
-        if (p.id !== subjectId && mg.votes[p.id] === winningOption) {
+      const otherPlayers = room.players.filter((p) => p.id !== subjectId);
+      for (const p of otherPlayers) {
+        if (mg.votes[p.id] === winningOption) {
           winners.push(p.id);
-          let nextIdx = Math.min(TOTAL_TILES - 2, p.tileIndex + 2);
-          const nextLockedGate = GATE_INDICES.find(
-            (g) => g > p.tileIndex && g < nextIdx && !(p.unlockedGates || []).includes(g)
-          );
-          if (nextLockedGate !== undefined) nextIdx = nextLockedGate;
-          p.tileIndex = nextIdx;
-          p.mood = 'dance';
-          rewards[p.id] = { tiles: 2 };
         }
       }
 
-      const subjectPlayer = room.players.find((p) => p.id === subjectId);
-      if (subjectPlayer && (winners.length > 0 || room.players.length === 1)) {
-        subjectPlayer.specialDice = 'gold';
-        subjectPlayer.mood = 'dance';
-        rewards[subjectId] = { goldDice: true };
+      if (otherPlayers.length === 0) {
+        // Solo test mode
+        if (subjectPlayer) {
+          subjectPlayer.points = (subjectPlayer.points || 0) + 150;
+          subjectPlayer.mood = 'dance';
+          rewards[subjectId] = { points: 150 };
+        }
+        summaryNote = `${subjectPlayer?.name} gana +150 pts (x1.5 protagonista).`;
+      } else if (winners.length === 0) {
+        // Nobody guessed: 0 pts for everyone!
+        summaryNote = `¡Nadie acertó lo que eligió ${subjectPlayer?.name}! Nadie se lleva puntos.`;
+      } else if (winners.length === otherPlayers.length && otherPlayers.length > 1) {
+        // Everyone guessed: too obvious! Guessers get +100, protagonist gets 0 (Dixit rule!)
+        for (const wid of winners) {
+          const wp = room.players.find((p) => p.id === wid);
+          if (wp) {
+            wp.points = (wp.points || 0) + 100;
+            wp.mood = 'dance';
+            rewards[wid] = { points: 100 };
+          }
+        }
+        summaryNote = `¡Todos acertaron! Demasiado obvio: los acertantes ganan +100 pts y ${subjectPlayer?.name} 0 pts.`;
+      } else {
+        // Sweet spot (Dixit!): some guessed right -> guessers +100 pts, protagonist +150 pts (1.5x)!
+        for (const wid of winners) {
+          const wp = room.players.find((p) => p.id === wid);
+          if (wp) {
+            wp.points = (wp.points || 0) + 100;
+            wp.mood = 'dance';
+            rewards[wid] = { points: 100 };
+          }
+        }
+        if (subjectPlayer) {
+          subjectPlayer.points = (subjectPlayer.points || 0) + 150;
+          subjectPlayer.mood = 'dance';
+          rewards[subjectId] = { points: 150 };
+        }
+        summaryNote = `¡Punto perfecto estilo Dixit! Acertantes +100 pts y ${subjectPlayer?.name} +150 pts (x1.5).`;
       }
     } else {
-      // most_likely & would_you_rather: Majority wins +2 tiles!
+      // Global majority minigames (most_likely, would_you_rather, never_have_i, unpopular_opinion)
       const maxVotes = Math.max(...counts);
       winningOption = counts.findIndex((c) => c === maxVotes);
       if (winningOption < 0) winningOption = 0;
@@ -760,16 +889,12 @@ export class GameManager {
       for (const p of room.players) {
         if (mg.votes[p.id] === winningOption) {
           winners.push(p.id);
-          let nextIdx = Math.min(TOTAL_TILES - 2, p.tileIndex + 2);
-          const nextLockedGate = GATE_INDICES.find(
-            (g) => g > p.tileIndex && g < nextIdx && !(p.unlockedGates || []).includes(g)
-          );
-          if (nextLockedGate !== undefined) nextIdx = nextLockedGate;
-          p.tileIndex = nextIdx;
+          p.points = (p.points || 0) + 100;
           p.mood = 'dance';
-          rewards[p.id] = { tiles: 2 };
+          rewards[p.id] = { points: 100 };
         }
       }
+      summaryNote = '¡La mayoría se lleva +100 pts para gastar en la Tienda de Puteo!';
     }
 
     mg.results = {
@@ -778,6 +903,7 @@ export class GameManager {
       winners,
       counts,
       rewards,
+      summaryNote,
     };
 
     room.phase = 'MINIGAME_REVEAL';

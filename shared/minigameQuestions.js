@@ -1,6 +1,6 @@
-// 7 Distinct Fast Kahoot-Style Minigames (1-3 word answers, Spanish TTS ready!)
+// 7 Distinct Fast Kahoot-Style Minigames (60+ punchy Spanish questions, Dixit-style & Global!)
 export const MINIGAME_BANK = [
-  // === 1. WHAT_WOULD ("¿Qué haría {player} si...?") ===
+  // === 1. WHAT_WOULD ("Acierta qué haría {player}..." — Dixit-style scoring!) ===
   {
     id: 'ww-super',
     type: 'what_would',
@@ -44,6 +44,20 @@ export const MINIGAME_BANK = [
     options: ['Ir al súper', 'Grabar TikTok', 'Encerrarse', 'Morir primero'],
   },
   {
+    id: 'ww-billete',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si ve caer un billete de 50€ a un desconocido?',
+    options: ['Devolverlo', 'Pisar y esperar', 'Cogerlo y huir', 'Invitar rondas'],
+  },
+  {
+    id: 'ww-jefe',
+    type: 'what_would',
+    category: 'normal',
+    prompt: '¿Qué haría {player} si le pillan durmiendo en clase o en el trabajo?',
+    options: ['Decir "pensaba"', 'Fingir mareo', 'Reír nervioso', 'Seguir dormido'],
+  },
+  {
     id: 'ww-disfraz',
     type: 'what_would',
     category: 'spicy',
@@ -70,6 +84,20 @@ export const MINIGAME_BANK = [
     category: 'spicy',
     prompt: '¿Qué haría {player} si sube por error una foto picante a Instagram?',
     options: ['Borrar cuenta', 'Dejarla puesta', 'Subir paisajes', 'Ver quién vio'],
+  },
+  {
+    id: 'ww-hotel',
+    type: 'what_would',
+    category: 'spicy',
+    prompt: '¿Qué haría {player} si los vecinos de hotel hacen ruido apasionado a las 3 AM?',
+    options: ['Aplaudir fuerte', 'Ponerse cascos', 'Golpear pared', 'Cotillear'],
+  },
+  {
+    id: 'ww-ex-calle',
+    type: 'what_would',
+    category: 'spicy',
+    prompt: '¿Qué haría {player} si se cruza de frente con su ex en una calle estrecha?',
+    options: ['Cruzar acera', 'Saludar feliz', 'Entrar a tienda', 'Hablar 10 min'],
   },
 
   // === 2. MOST_LIKELY ("¿Quién es más probable que...?" — Votes on actual players!) ===
@@ -98,6 +126,12 @@ export const MINIGAME_BANK = [
     prompt: '¿Quién es más probable que llegue 1 hora tarde a su propia boda?',
   },
   {
+    id: 'ml-famoso',
+    type: 'most_likely',
+    category: 'normal',
+    prompt: '¿Quién es más probable que se haga viral por un ridículo en TikTok?',
+  },
+  {
     id: 'ml-ex',
     type: 'most_likely',
     category: 'spicy',
@@ -120,6 +154,12 @@ export const MINIGAME_BANK = [
     type: 'most_likely',
     category: 'spicy',
     prompt: '¿Quién es más probable que tenga una cita desastrosa esta semana?',
+  },
+  {
+    id: 'ml-celoso',
+    type: 'most_likely',
+    category: 'spicy',
+    prompt: '¿Quién es más probable que mire el móvil de su pareja a escondidas?',
   },
 
   // === 3. WOULD_YOU_RATHER ("¿Qué prefieres?" — 2 Giant Buttons!) ===
@@ -152,6 +192,13 @@ export const MINIGAME_BANK = [
     options: ['Sin móvil', 'Sin música'],
   },
   {
+    id: 'wyr-tiempo',
+    type: 'would_you_rather',
+    category: 'normal',
+    prompt: '¿Qué prefieres?',
+    options: ['Ver el futuro', 'Cambiar pasado'],
+  },
+  {
     id: 'wyr-spicy1',
     type: 'would_you_rather',
     category: 'spicy',
@@ -172,8 +219,15 @@ export const MINIGAME_BANK = [
     prompt: '¿Qué prefieres saber?',
     options: ['Quién te odia', 'Quién te desea'],
   },
+  {
+    id: 'wyr-spicy4',
+    type: 'would_you_rather',
+    category: 'spicy',
+    prompt: '¿Qué prefieres confesar ahora?',
+    options: ['Mayor mentira', 'Último crush'],
+  },
 
-  // === 4. HOT_TAKE ("Confesión rápida de {player}") ===
+  // === 4. HOT_TAKE ("Acierta la opinión / Confesión de {player}" — Dixit-style!) ===
   {
     id: 'ht-stalker',
     type: 'hot_take',
@@ -189,6 +243,13 @@ export const MINIGAME_BANK = [
     options: ['Mil veces', 'Una vez', 'Nunca', 'Hoy mismo'],
   },
   {
+    id: 'ht-ducha',
+    type: 'hot_take',
+    category: 'normal',
+    prompt: '¿{player} canta conciertos enteros en la ducha?',
+    options: ['Todos los días', 'A veces', 'Jamás', 'Con baile'],
+  },
+  {
     id: 'ht-crush-amigo',
     type: 'hot_take',
     category: 'spicy',
@@ -202,8 +263,15 @@ export const MINIGAME_BANK = [
     prompt: '¿{player} ha hecho ghosting alguna vez sin dar explicaciones?',
     options: ['Sí, culpable', 'Solo una vez', 'Jamás', 'Me lo hicieron'],
   },
+  {
+    id: 'ht-relacion-abierta',
+    type: 'hot_take',
+    category: 'spicy',
+    prompt: '¿Qué opina {player} de tener una relación abierta?',
+    options: ['Ni de broma', 'Lo probaría', 'Me encanta', 'Solo verano'],
+  },
 
-  // === 5. NEVER_HAVE_I ("Yo nunca nunca..." — 2 Giant Buttons: Yo SÍ / Yo NUNCA!) ===
+  // === 5. NEVER_HAVE_I ("Yo nunca nunca..." — 2 Giant Buttons) ===
   {
     id: 'nhi-mentir-edad',
     type: 'never_have_i',
@@ -223,6 +291,13 @@ export const MINIGAME_BANK = [
     type: 'never_have_i',
     category: 'normal',
     prompt: 'Yo nunca nunca me he quedado dormido en clase o en el trabajo.',
+    options: ['Yo SÍ', 'Yo NUNCA'],
+  },
+  {
+    id: 'nhi-colarse',
+    type: 'never_have_i',
+    category: 'normal',
+    prompt: 'Yo nunca nunca me he colado en el metro, bus o cine sin pagar.',
     options: ['Yo SÍ', 'Yo NUNCA'],
   },
   {
@@ -246,8 +321,15 @@ export const MINIGAME_BANK = [
     prompt: 'Yo nunca nunca he revisado el móvil de una pareja a escondidas.',
     options: ['Yo SÍ', 'Yo NUNCA'],
   },
+  {
+    id: 'nhi-playa-noche',
+    type: 'never_have_i',
+    category: 'spicy',
+    prompt: 'Yo nunca nunca me he bañado sin ropa en la playa o piscina.',
+    options: ['Yo SÍ', 'Yo NUNCA'],
+  },
 
-  // === 6. UNPOPULAR_OPINION ("Dilema Exprés" — Majority wins +2 tiles!) ===
+  // === 6. UNPOPULAR_OPINION ("Dilema Exprés" — Majority wins!) ===
   {
     id: 'uo-pina-pizza',
     type: 'unpopular_opinion',
@@ -256,11 +338,11 @@ export const MINIGAME_BANK = [
     options: ['Delicia', 'Delito', 'Da igual', 'Solo gratis'],
   },
   {
-    id: 'uo-infidelidad',
+    id: 'uo-tortilla',
     type: 'unpopular_opinion',
-    category: 'spicy',
-    prompt: '¿Perdonarías un beso borracho de tu pareja?',
-    options: ['Jamás', 'Depende', 'Sí, una vez', 'Hago igual'],
+    category: 'normal',
+    prompt: 'Dilema nacional: ¿Tortilla de patatas?',
+    options: ['Con cebolla', 'Sin cebolla', 'Poco hecha', 'Bien cuajada'],
   },
   {
     id: 'uo-primera-cita',
@@ -270,14 +352,21 @@ export const MINIGAME_BANK = [
     options: ['A medias', 'Quien invita', 'A suertes', 'El más rico'],
   },
   {
+    id: 'uo-infidelidad',
+    type: 'unpopular_opinion',
+    category: 'spicy',
+    prompt: '¿Perdonarías un beso borracho de tu pareja?',
+    options: ['Jamás', 'Depende', 'Sí, una vez', 'Hago igual'],
+  },
+  {
     id: 'uo-amigos-ex',
     type: 'unpopular_opinion',
     category: 'spicy',
     prompt: '¿Se puede ser mejor amigo de tu ex?',
-    options: ['Sí, normal', 'Imposible', 'Solo años después', 'Trampa mortal'],
+    options: ['Sí, normal', 'Imposible', 'Años después', 'Trampa mortal'],
   },
 
-  // === 7. QUICK_QUIZ ("Reto Relámpago" — 1 Correct Answer = +2 tiles!) ===
+  // === 7. QUICK_QUIZ ("Reto Relámpago" — 1 Correct Answer!) ===
   {
     id: 'qq-planeta',
     type: 'quick_quiz',
@@ -295,7 +384,7 @@ export const MINIGAME_BANK = [
     correctIndex: 2,
   },
   {
-    id: 'qq-japon',
+    id: 'qq-australia',
     type: 'quick_quiz',
     category: 'normal',
     prompt: 'Reto relámpago: ¿Cuál es la capital de Australia?',
@@ -311,12 +400,36 @@ export const MINIGAME_BANK = [
     correctIndex: 1,
   },
   {
-    id: 'qq-segundos',
+    id: 'qq-minutos',
     type: 'quick_quiz',
     category: 'normal',
     prompt: 'Reto relámpago: ¿Cuántos minutos tiene un día entero?',
     options: ['1.240', '1.440', '1.600', '2.400'],
     correctIndex: 1,
+  },
+  {
+    id: 'qq-oceano',
+    type: 'quick_quiz',
+    category: 'normal',
+    prompt: 'Reto relámpago: ¿Cuál es el océano más grande del mundo?',
+    options: ['Atlántico', 'Índico', 'Pacífico', 'Ártico'],
+    correctIndex: 2,
+  },
+  {
+    id: 'qq-huesos-humanos',
+    type: 'quick_quiz',
+    category: 'normal',
+    prompt: 'Reto relámpago: ¿Cuántos huesos tiene el cuerpo humano adulto?',
+    options: ['186', '206', '226', '256'],
+    correctIndex: 1,
+  },
+  {
+    id: 'qq-pais-pequeno',
+    type: 'quick_quiz',
+    category: 'normal',
+    prompt: 'Reto relámpago: ¿Cuál es el país más pequeño del mundo?',
+    options: ['Mónaco', 'Andorra', 'Vaticano', 'Malta'],
+    correctIndex: 2,
   },
 ];
 
@@ -335,7 +448,6 @@ export function pickMinigame(mode = 'mix', usedIds = [], playerCount = 1, lastTy
   let available = pool.filter((q) => !usedIds.includes(q.id));
   if (available.length === 0) available = pool;
 
-  // Avoid repeating the same minigame type back-to-back!
   const varied = lastType ? available.filter((q) => q.type !== lastType) : available;
   const finalPool = varied.length > 0 ? varied : available;
 
