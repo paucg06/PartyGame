@@ -172,6 +172,113 @@ function AnimeFireAura() {
   );
 }
 
+// Classic goofy anime blush cheek hash-lines (///) + floating rosy pink hearts!
+function createAnimeBlushTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Soft rosy pink cheek blobs
+  for (const cx of [64, 192]) {
+    const grad = ctx.createRadialGradient(cx, 152, 6, cx, 152, 42);
+    grad.addColorStop(0, 'rgba(255, 77, 136, 0.85)');
+    grad.addColorStop(0.65, 'rgba(255, 117, 168, 0.45)');
+    grad.addColorStop(1, 'rgba(255, 117, 168, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(cx, 152, 42, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hand-drawn anime diagonal hash-lines (///) on each cheek!
+    ctx.strokeStyle = '#ff2a78';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    for (const dx of [-18, -5, 8, 21]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx + 6, 138);
+      ctx.lineTo(cx + dx - 6, 166);
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createHeartTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = '#ff4d8d';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(64, 102);
+  ctx.bezierCurveTo(18, 72, 16, 30, 42, 26);
+  ctx.bezierCurveTo(54, 24, 62, 34, 64, 42);
+  ctx.bezierCurveTo(66, 34, 74, 24, 86, 26);
+  ctx.bezierCurveTo(112, 30, 110, 72, 64, 102);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function AnimeBlushOverlay() {
+  const blushTex = useMemo(() => createAnimeBlushTexture(), []);
+  const heartTex = useMemo(() => createHeartTexture(), []);
+  const heartsRef = useRef();
+
+  useEffect(() => {
+    return () => {
+      blushTex.dispose();
+      heartTex.dispose();
+    };
+  }, [blushTex, heartTex]);
+
+  useFrame(({ clock }) => {
+    if (!heartsRef.current) return;
+    const t = clock.getElapsedTime();
+    heartsRef.current.children.forEach((h, i) => {
+      const cyc = (t * 1.3 + i * 0.33) % 1;
+      const side = i === 0 ? -0.44 : i === 1 ? 0.44 : 0;
+      h.position.set(side + Math.sin(t * 4 + i * 2) * 0.08, 1.18 + cyc * 0.65, 0.14);
+      const sc = Math.sin(cyc * Math.PI) * 0.34;
+      h.scale.set(sc, sc, 1);
+    });
+  });
+
+  return (
+    <group>
+      {/* Classic anime cheek hash-lines right in front of the selfie medallion */}
+      <mesh position={[0, 0.94, 0.086]}>
+        <circleGeometry args={[0.385, 32]} />
+        <meshBasicMaterial map={blushTex} transparent depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 0.94, -0.086]} rotation={[0, Math.PI, 0]}>
+        <circleGeometry args={[0.385, 32]} />
+        <meshBasicMaterial map={blushTex} transparent depthWrite={false} />
+      </mesh>
+      {/* Floating cute pink hearts */}
+      <group ref={heartsRef}>
+        {[0, 1, 2].map((i) => (
+          <sprite key={i}>
+            <spriteMaterial map={heartTex} transparent depthWrite={false} />
+          </sprite>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 // Joy Golden Sparkles when dancing/celebrating!
 function JoySparkles() {
   const groupRef = useRef();
@@ -281,6 +388,7 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
     const isHopping = a.progress < 1;
     const isLaughing = !isHopping && expr === 'laugh';
     const isClapping = !isHopping && expr === 'clap';
+    const isBlushing = !isHopping && expr === 'blush';
     const isDancing = !isHopping && (isWinner || player.mood === 'dance');
     const isSad = !isHopping && (player.mood === 'sad' || expr === 'cry');
     const isFiery = !isHopping && expr === 'fire';
@@ -337,6 +445,10 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
         } else if (isClapping) {
           bodyRef.current.rotation.z = 0;
           bodyRef.current.rotation.x = 0.06;
+        } else if (isBlushing) {
+          // Shy bashful side-to-side anime wiggle!
+          bodyRef.current.rotation.z = Math.sin(t * 7) * 0.14;
+          bodyRef.current.rotation.x = 0.08;
         } else if (isDancing) {
           bodyRef.current.rotation.z = Math.sin(t * 14) * 0.2;
           bodyRef.current.rotation.x = 0;
@@ -361,6 +473,11 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
           const laughPop = Math.abs(Math.sin(t * 15)) * 0.35;
           leftArmRef.current.rotation.set(-0.35, 0, -1.05 - laughPop);
           rightArmRef.current.rotation.set(-0.35, 0, 1.05 + laughPop);
+        } else if (isBlushing) {
+          // Shy hands raised near cheeks!
+          const shy = Math.sin(t * 7) * 0.12;
+          leftArmRef.current.rotation.set(-0.85, 0.25, -1.75 + shy);
+          rightArmRef.current.rotation.set(-0.85, -0.25, 1.75 - shy);
         } else if (isDancing) {
           // Pumping silly celebration dance high in the air!
           leftArmRef.current.rotation.set(0, 0, -2.25 + Math.sin(t * 16) * 0.55);
@@ -396,6 +513,7 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
   const showLaughTears = exprType === 'laugh';
   const showJoyStars = isWinner || player.mood === 'dance' || exprType === 'clap';
   const showAnimeFire = exprType === 'fire';
+  const showAnimeBlush = exprType === 'blush';
 
   const diceBadge =
     player.specialDice === 'gold'
@@ -468,19 +586,25 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
           <mesh castShadow rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.44, 0.44, 0.14, 32]} />
             <meshStandardMaterial
-              color={showAnimeFire ? '#ef4444' : isCurrentTurn ? '#fde047' : player.color}
-              emissive={showAnimeFire ? '#dc2626' : isCurrentTurn ? '#f59e0b' : '#000000'}
-              emissiveIntensity={showAnimeFire ? 0.75 : isCurrentTurn ? 0.35 : 0}
+              color={showAnimeFire ? '#ef4444' : showAnimeBlush ? '#f472b6' : isCurrentTurn ? '#fde047' : player.color}
+              emissive={showAnimeFire ? '#dc2626' : showAnimeBlush ? '#ec4899' : isCurrentTurn ? '#f59e0b' : '#000000'}
+              emissiveIntensity={showAnimeFire ? 0.75 : showAnimeBlush ? 0.55 : isCurrentTurn ? 0.35 : 0}
               roughness={0.25}
             />
           </mesh>
           <mesh position={[0, 0, 0.076]}>
             <circleGeometry args={[0.385, 32]} />
-            <meshBasicMaterial map={activeTex} color={showAnimeFire ? '#ff9988' : '#ffffff'} />
+            <meshBasicMaterial
+              map={activeTex}
+              color={showAnimeFire ? '#ff9988' : showAnimeBlush ? '#ffadc9' : '#ffffff'}
+            />
           </mesh>
           <mesh position={[0, 0, -0.076]} rotation={[0, Math.PI, 0]}>
             <circleGeometry args={[0.385, 32]} />
-            <meshBasicMaterial map={activeTex} color={showAnimeFire ? '#ff9988' : '#ffffff'} />
+            <meshBasicMaterial
+              map={activeTex}
+              color={showAnimeFire ? '#ff9988' : showAnimeBlush ? '#ffadc9' : '#ffffff'}
+            />
           </mesh>
         </group>
 
@@ -489,6 +613,7 @@ export default function PlayerPawn({ player, moveTrace, slotOffset = [0, 0], isC
         {showLaughTears && <LaughingTears />}
         {showJoyStars && <JoySparkles />}
         {showAnimeFire && <AnimeFireAura />}
+        {showAnimeBlush && <AnimeBlushOverlay />}
 
         {/* 3D Sprite Nameplate (hidden while dice rolls & depth-tested so 3D Dice is ALWAYS in front!) */}
         {!hideNameplate && (

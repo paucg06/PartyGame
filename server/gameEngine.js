@@ -103,6 +103,7 @@ export class GameManager {
             votes: room.phase === 'MINIGAME_REVEAL' ? room.minigame.votes : undefined,
             results: room.minigame.results || null,
             endsAt: room.minigame.endsAt,
+            revealEndsAt: room.minigame.revealEndsAt || null,
           }
         : null,
       winnerId: room.winnerId,
@@ -235,7 +236,7 @@ export class GameManager {
     const player = room.players.find((p) => p.id === playerId);
     if (!player) return;
 
-    const map = { '🔥': 'fire', '😂': 'laugh', '😱': 'cry', '👏': 'clap' };
+    const map = { '🔥': 'fire', '😂': 'laugh', '😱': 'cry', '👏': 'clap', '😳': 'blush' };
     const exprType = map[emoji] || 'clap';
     player.expression = { type: exprType, id: Date.now() };
     this.broadcast(room);
@@ -919,6 +920,7 @@ export class GameManager {
       summaryNote,
     };
 
+    mg.revealEndsAt = Date.now() + 8000;
     room.phase = 'MINIGAME_REVEAL';
     this.broadcast(room);
 

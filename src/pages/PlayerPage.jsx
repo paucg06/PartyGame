@@ -336,8 +336,20 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
   const activePlayer = roomState?.players?.[roomState.currentPlayerIndex];
   const isMyTurn = Boolean(me && activePlayer && me.id === activePlayer.id);
 
-  const [mgSecondsLeft, setMgSecondsLeft] = useState(20);
+  const [mgSecondsLeft, setMgSecondsLeft] = useState(25);
+  const [revealSecondsLeft, setRevealSecondsLeft] = useState(8);
   const lastBeepSecRef = useRef(-1);
+
+  useEffect(() => {
+    if (roomState?.phase !== 'MINIGAME_REVEAL' || !roomState?.minigame?.revealEndsAt) return;
+    const endsAt = roomState.minigame.revealEndsAt;
+    const tick = () => {
+      setRevealSecondsLeft(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
+    };
+    tick();
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+  }, [roomState?.phase, roomState?.minigame?.revealEndsAt]);
 
   useEffect(() => {
     if (isMyTurn && roomState?.phase === 'TURN_READY' && navigator.vibrate) {
@@ -1107,6 +1119,21 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
             <p style={{ color: '#cbd5e1', fontWeight: 700, marginTop: 8 }}>
               {mg.results.summaryNote || 'Usa tus puntos en la Tienda arriba para putear rivales.'}
             </p>
+            <div
+              className="font-display"
+              style={{
+                display: 'inline-block',
+                marginTop: 14,
+                padding: '6px 16px',
+                borderRadius: 999,
+                background: 'rgba(15, 23, 42, 0.7)',
+                border: '2px solid #f59e0b',
+                color: '#fde047',
+                fontSize: 15,
+              }}
+            >
+              Volviendo al tablero en {revealSecondsLeft}s...
+            </div>
           </div>
         )}
 
@@ -1120,19 +1147,19 @@ export default function PlayerPage({ initialCode = '', onBackHome }) {
         )}
       </div>
 
-      {/* Bottom Quick Reactions Bar */}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 12, paddingTop: 6 }}>
-        {['🔥', '😂', '😱', '👏'].map((em) => (
+      {/* Bottom Quick Reactions Bar (5 Reactions including Anime Blush!) */}
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 10, paddingTop: 6 }}>
+        {['🔥', '😂', '😱', '👏', '😳'].map((em) => (
           <button
             key={em}
             className="party-btn"
             onClick={() => sendReaction(em)}
             style={{
-              width: 52,
-              height: 52,
+              width: 50,
+              height: 50,
               borderRadius: '50%',
               background: 'rgba(255,255,255,0.12)',
-              fontSize: 24,
+              fontSize: 23,
             }}
           >
             {em}

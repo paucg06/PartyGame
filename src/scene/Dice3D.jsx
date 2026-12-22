@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Hud, PerspectiveCamera } from '@react-three/drei';
 import * as THREE from 'three';
 
 function createPipTexture(value, diceType = 'normal') {
@@ -183,39 +184,35 @@ function SingleDie({ value, rollId, xOffset = 0, stagger = 0, diceType = 'normal
 }
 
 export default function Dice3D({ diceRoll }) {
-  const groupRef = useRef();
-
-  // Always position the 3D dice at a FIXED distance in front of the camera with a sleek semi-grey spotlight backdrop!
-  useFrame(({ camera }) => {
-    if (!diceRoll || !groupRef.current) return;
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const hoverPos = camera.position.clone().addScaledVector(forward, 5.6);
-
-    groupRef.current.position.copy(hoverPos);
-    groupRef.current.quaternion.copy(camera.quaternion);
-  });
-
   if (!diceRoll) return null;
 
   const values = diceRoll.values || [diceRoll.value || 1];
   const isDouble = values.length === 2;
   const diceType = diceRoll.diceType || 'normal';
 
+  // Dedicated <Hud> render pass clears depth & draws STRICTLY ON TOP of all 3D models, trees, cliffs & pawns!
   return (
-    <group ref={groupRef}>
-      {/* Semi-transparent dark-grey spotlight screen behind the dice so it ALWAYS pops cleanly! */}
-      <mesh position={[0, 0, -1.35]} renderOrder={997}>
-        <planeGeometry args={[18, 12]} />
-        <meshBasicMaterial color="#0f172a" transparent opacity={0.44} depthWrite={false} />
-      </mesh>
-      {isDouble ? (
-        <>
-          <SingleDie value={values[0]} rollId={diceRoll.rollId} xOffset={-0.84} stagger={0} diceType="normal" />
-          <SingleDie value={values[1]} rollId={diceRoll.rollId} xOffset={0.84} stagger={0.14} diceType="normal" />
-        </>
-      ) : (
-        <SingleDie value={values[0]} rollId={diceRoll.rollId} xOffset={0} stagger={0} diceType={diceType} />
-      )}
-    </group>
+    <Hud renderPriority={1}>
+      <PerspectiveCamera makeDefault position={[0, 0, 5.6]} fov={44} />
+      <ambientLight intensity={1.15} color="#fff7ed" />
+      <directionalLight position={[4, 6, 8]} intensity={1.45} color="#ffffff" />
+      <directionalLight position={[-4, -3, 5]} intensity={0.45} color="#bae6fd" />
+
+      <group>
+        {/* Semi-transparent dark-grey spotlight screen behind the dice so it ALWAYS pops cleanly! */}
+        <mesh position={[0, 0, -1.35]}>
+          <planeGeometry args={[20, 14]} />
+          <meshBasicMaterial color="#0f172a" transparent opacity={0.46} depthWrite={false} />
+        </mesh>
+        {isDouble ? (
+          <>
+            <SingleDie value={values[0]} rollId={diceRoll.rollId} xOffset={-0.84} stagger={0} diceType="normal" />
+            <SingleDie value={values[1]} rollId={diceRoll.rollId} xOffset={0.84} stagger={0.14} diceType="normal" />
+          </>
+        ) : (
+          <SingleDie value={values[0]} rollId={diceRoll.rollId} xOffset={0} stagger={0} diceType={diceType} />
+        )}
+      </group>
+    </Hud>
   );
 }

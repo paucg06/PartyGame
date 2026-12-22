@@ -21,7 +21,8 @@ const TYPE_META = {
 
 export default function MinigameOverlay({ roomState, onContinue }) {
   const mg = roomState?.minigame;
-  const [secondsLeft, setSecondsLeft] = useState(20);
+  const [secondsLeft, setSecondsLeft] = useState(25);
+  const [revealSecondsLeft, setRevealSecondsLeft] = useState(8);
   const [voiceOn, setVoiceOn] = useState(true);
 
   useEffect(() => {
@@ -34,6 +35,17 @@ export default function MinigameOverlay({ roomState, onContinue }) {
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
   }, [mg?.endsAt, roomState.phase]);
+
+  useEffect(() => {
+    if (!mg?.revealEndsAt || roomState.phase !== 'MINIGAME_REVEAL') return;
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((mg.revealEndsAt - Date.now()) / 1000));
+      setRevealSecondsLeft(rem);
+    };
+    tick();
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+  }, [mg?.revealEndsAt, roomState.phase]);
 
   useEffect(() => {
     if (roomState.phase === 'MINIGAME_VOTE' && mg?.prompt) {
@@ -146,13 +158,29 @@ export default function MinigameOverlay({ roomState, onContinue }) {
               {secondsLeft}s
             </div>
           ) : (
-            <button
-              className="party-btn btn-emerald"
-              style={{ padding: '10px 20px', fontSize: 16 }}
-              onClick={onContinue}
-            >
-              Seguir tablero <ArrowRight size={18} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div
+                className="font-display"
+                style={{
+                  background: '#0f172a',
+                  color: '#fde047',
+                  padding: '8px 16px',
+                  borderRadius: '999px',
+                  fontSize: 16,
+                  fontWeight: 700,
+                  border: '2px solid #f59e0b',
+                }}
+              >
+                Volviendo al tablero en {revealSecondsLeft}s...
+              </div>
+              <button
+                className="party-btn btn-emerald"
+                style={{ padding: '10px 20px', fontSize: 16 }}
+                onClick={onContinue}
+              >
+                Seguir ya <ArrowRight size={18} />
+              </button>
+            </div>
           )}
         </div>
 
