@@ -399,6 +399,14 @@ export class GameManager {
     this.broadcast(room);
 
     if (active.isBot) {
+      // If a bot is at a >6 gate (like 10+) and has enough points, smartly buy Double Dice!
+      const isAtHighGate =
+        GATE_INDICES.includes(active.tileIndex) &&
+        !(active.unlockedGates || []).includes(active.tileIndex) &&
+        (BOARD_TILES[active.tileIndex]?.value || 0) > 6;
+      if (isAtHighGate && active.specialDice !== 'double' && (active.points || 0) >= 180) {
+        this.buyItem(room.code, active.id, 'buy_double_dice');
+      }
       this.schedule(room, () => {
         this.rollDice(room.code, active.id, true);
       }, 1250);
@@ -462,16 +470,22 @@ export class GameManager {
           this.schedule(room, () => this.activateTurnReady(room), 1900);
         } else {
           active.mood = 'sad';
+          if (req > 6) {
+            active.points = (active.points || 0) + 60;
+          }
           room.phase = 'TILE_EVENT';
           room.tileEvent = {
             type: 'retreat',
-            title: `¡PUENTE CERRADO!`,
-            subtitle: `${active.name} sacó ${total} (necesita ${req}+ para cruzar)`,
+            title: req > 6 ? `¡MURO CERRADO (${req}+)!` : `¡PUENTE CERRADO!`,
+            subtitle:
+              req > 6
+                ? `${active.name} sacó ${total} (necesita ${req}+ con Doble Dado 2x de la Tienda · +60 pts)`
+                : `${active.name} sacó ${total} (necesita ${req}+ para cruzar)`,
             playerId: active.id,
             delta: 0,
           };
           this.broadcast(room);
-          this.schedule(room, () => this.nextTurn(room), 2000);
+          this.schedule(room, () => this.nextTurn(room), 2200);
         }
         return;
       }
@@ -530,8 +544,11 @@ export class GameManager {
         room.phase = 'TILE_EVENT';
         room.tileEvent = {
           type: 'gate',
-          title: `¡ALTO EN EL PUENTE (${req}+)!`,
-          subtitle: `${player.name} deberá sacar ${req}+ en su próximo turno para cruzar`,
+          title: req > 6 ? `¡ALTO EN EL MURO (${req}+)!` : `¡ALTO EN EL PUENTE (${req}+)!`,
+          subtitle:
+            req > 6
+              ? `${player.name} necesitará sacar ${req}+ usando Doble Dado (2x) de la Tienda`
+              : `${player.name} deberá sacar ${req}+ en su próximo turno para cruzar`,
           playerId: player.id,
           delta: 0,
         };

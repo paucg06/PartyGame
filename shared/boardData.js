@@ -65,9 +65,9 @@ export const SHOP_ITEMS = [
   {
     id: 'buy_double_dice',
     name: 'Doble Dado (2x)',
-    cost: 250,
+    cost: 180,
     target: 'self',
-    desc: 'Tiras 2 dados a la vez en tu próximo turno.',
+    desc: 'Tiras 2 dados a la vez (hasta 12) — clave para cruzar el Muro 10+.',
   },
 ];
 
@@ -119,7 +119,7 @@ const RAW_TILES = [
   { pos: [-0.65, 5.82, -3.28], rot: [-180, 72, -180], type: 'minigame', minigameType: 'spicy', value: 0, radius: 0.24 },  // 31
   { pos: [-0.34, 7.04, -4.84], rot: [-180, 84, -180], type: 'minigame', minigameType: 'what_would', value: 0, radius: 0.24 }, // 32 (Igual que la 29!)
   { pos: [0.39, 7.09, -4.16], rot: [0, 73, 0], type: 'minigame', minigameType: 'trivia', value: 0, radius: 0.24 },           // 33
-  { pos: [1.41, 7.2, -4.07], rot: [0, 75, 0], type: 'gate', value: 5, radius: 0.36 },                                        // 34 (Muro / Puente 3: 5+!)
+  { pos: [1.41, 7.2, -4.07], rot: [0, 75, 0], type: 'gate', value: 10, radius: 0.36 },                                       // 34 (Muro 10+! Requiere Doble Dado 2x)
   { pos: [0.79, 7.21, -4.77], rot: [0, 58, 0], type: 'chaos', value: 0, radius: 0.24 },                                   // 35
   { pos: [0.37, 7.25, -5.4], rot: [-180, 77, -180], type: 'minigame', minigameType: 'majority', value: 0, radius: 0.24 }, // 36
   { pos: [0.48, 7.93, -5.96], rot: [0, 73, 0], type: 'minigame', minigameType: 'spicy', value: 0, radius: 0.24 },         // 37
